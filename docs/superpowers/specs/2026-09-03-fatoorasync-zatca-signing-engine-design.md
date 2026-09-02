@@ -54,11 +54,11 @@ Field-level mapping (UBL element paths, KSA business rules like the address/VAT-
 
 The genesis value (a tenant's first-ever Phase-2 invoice) is the **documented constant** `NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOQ==` — the real base64-SHA-256 of the character `"0"` — not the current placeholder's plain `"0"` string. This constant is a hard requirement: ZATCA's own compliance checks validate the first invoice's `previousInvoiceHash` against this exact value.
 
-`xml-crypto` (new dependency) provides the C14N11 canonicalization; this module wraps it with the strip-then-canonicalize-then-hash sequence above as one function.
+**No suitable off-the-shelf C14N11 library exists.** `xml-crypto` and `xml-c14n` — the two candidate pure-JS libraries — both explicitly support only the older 2001 C14N and exclusive-C14N variants, not C14N 1.1. Rather than depend on an unverified library for the one step that determines whether every hash matches ZATCA's own computation, `src/lib/zatca/canonicalize-c14n11.ts` implements C14N 1.1 directly, following the W3C spec (https://www.w3.org/TR/xml-c14n11/), and is unit-tested against the W3C's own published C14N 1.1 conformance test vectors — real, external ground truth rather than a hand-derived expectation. `hash-chain.ts` wraps this canonicalizer with the strip-then-canonicalize-then-hash sequence above as one function.
 
 ## 5. Signing
 
-`src/lib/zatca/sign-invoice.ts` takes a canonicalized invoice XML string and a private key (secp256k1, PEM-encoded — provided by the caller, not generated here) and produces an XAdES enveloped signature block via `xml-crypto`'s signing API, using ECDSA over SHA-256 on the secp256k1 curve — Node's built-in `crypto` module supports this curve natively (`crypto.createSign("SHA256")` against a secp256k1 key), so `xml-crypto` needs no extra crypto backend for this.
+`src/lib/zatca/sign-invoice.ts` takes a canonicalized invoice XML string and a private key (secp256k1, PEM-encoded — provided by the caller, not generated here) and produces an XAdES enveloped signature block. No XML-DSig library is used for this either: Node's built-in `crypto` module signs with ECDSA over SHA-256 on the secp256k1 curve natively (`crypto.sign`/`crypto.createSign("SHA256")` against a secp256k1 key — confirmed against the Developer Portal Manual's own `openssl ecparam -name secp256k1` reference), so the module hashes the canonicalized XML, signs the digest, and constructs the `<ds:Signature>`/XAdES `QualifyingProperties` XML block directly via `xmlbuilder2` — its exact required shape (the literal namespace/method-ID strings BR-KSA-28 through BR-KSA-33 mandate) comes straight from the XML Implementation Standard, not a generic library's defaults.
 
 A self-consistency unit test (verify the produced signature against the same public key, entirely locally) is the first correctness gate — before any external validation.
 
@@ -72,6 +72,7 @@ This function is built and unit-tested in this spec but **not called from any li
 
 TDD throughout, matching project convention:
 - `ubl-invoice-xml.test.ts` — asserts the generated XML for all three document shapes contains the required elements/values (seller VAT number format, building number format, invoice type code, etc.) per the BR-KSA rules cited in §3.
+- `canonicalize-c14n11.test.ts` — asserts the canonicalizer's output matches the W3C's own published C14N 1.1 conformance test vectors.
 - `hash-chain.test.ts` — rewritten to assert the real C14N11+SHA256 procedure, including a literal assertion that the genesis-value constant matches the documented base64-SHA-256 of `"0"`.
 - `sign-invoice.test.ts` — asserts a produced signature verifies against its own public key locally (Node's `crypto.verify`), and that tampering with the signed XML afterward fails verification.
 - `qr-payload-phase2.test.ts` — asserts correct TLV tag ordering/encoding for all 9 tags, mirroring the existing Phase-1 QR test's structure.
@@ -80,4 +81,4 @@ TDD throughout, matching project convention:
 
 ## 8. Dependencies
 
-Two new npm dependencies: `xmlbuilder2` (UBL XML tree construction) and `xml-crypto` (C14N11 canonicalization + XAdES signing). Both are mature, widely-used Node libraries for exactly this purpose — no need to hand-roll canonicalization or XML-DSig.
+One new npm dependency: `xmlbuilder2` (UBL XML tree construction, and the XAdES signature block's own construction). Canonicalization (C14N11) and signing (ECDSA secp256k1) are both hand-built on top of Node's built-in `crypto` module and `xmlbuilder2` — see §4 and §5 for why no existing library covers this correctly.
