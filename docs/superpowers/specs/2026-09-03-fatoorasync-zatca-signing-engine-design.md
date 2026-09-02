@@ -7,7 +7,7 @@
 
 FatooraSync's current ZATCA integration is Phase-1 only: `src/lib/zatca/hash-chain.ts` computes a placeholder hash (plain SHA-256 over concatenated fields, not the real algorithm), and `src/lib/zatca/qr-payload.ts` builds a 5-tag QR code with no cryptographic signature. Both are explicitly documented in their own source as stand-ins for "real Phase 2, which needs live ZATCA onboarding."
 
-This spec replaces those placeholders with the real thing: genuine UBL 2.1 XML generation, the documented C14N11 canonicalization + SHA-256 hash-chain procedure, ECDSA secp256k1 signing, and the full 9-tag Phase-2 QR — grounded directly in ZATCA's own primary sources (now committed to `docs/references/`: the XML Implementation Standard, the Developer Portal Manual, and six real Swagger API specs pulled live from the sandbox on 2026-09-03).
+This spec adds the real thing alongside those placeholders: genuine UBL 2.1 XML generation, the documented C14N11 canonicalization + SHA-256 hash-chain procedure, ECDSA secp256k1 signing, and the full 9-tag Phase-2 QR — grounded directly in ZATCA's own primary sources (now committed to `docs/references/`: the XML Implementation Standard, the Developer Portal Manual, and six real Swagger API specs pulled live from the sandbox on 2026-09-03).
 
 This is the first of two sub-projects under "ZATCA Phase 2." The second — OTP entry, the onboarding pipeline, the live admin-dashboard tracker — depends on this one being done first, since its Compliance Checks step needs a genuinely correct signed sample invoice, not a synthetic stand-in.
 
@@ -43,7 +43,7 @@ Field-level mapping (UBL element paths, KSA business rules like the address/VAT-
 
 ## 4. Hash chain
 
-`src/lib/zatca/hash-chain.ts` is rewritten to the real, documented procedure instead of today's placeholder concatenation hash:
+`hash-chain.ts`'s existing `computeInvoiceHash()` is the Phase-1 placeholder every current receipt/credit-note save already calls live — unchanged by this spec, same as the existing QR builder (§6). A **new**, separate function, `computeInvoiceHashFromXml()`, implements the real, documented procedure:
 
 1. Remove the `<ext:UBLExtensions>` block from the invoice XML.
 2. Remove the `<cac:AdditionalDocumentReference>` block where `<cbc:ID>` = `QR`.
@@ -73,7 +73,7 @@ This function is built and unit-tested in this spec but **not called from any li
 TDD throughout, matching project convention:
 - `ubl-invoice-xml.test.ts` — asserts the generated XML for all three document shapes contains the required elements/values (seller VAT number format, building number format, invoice type code, etc.) per the BR-KSA rules cited in §3.
 - `canonicalize-c14n11.test.ts` — asserts the canonicalizer's output matches the W3C's own published C14N 1.1 conformance test vectors.
-- `hash-chain.test.ts` — rewritten to assert the real C14N11+SHA256 procedure, including a literal assertion that the genesis-value constant matches the documented base64-SHA-256 of `"0"`.
+- `hash-chain.test.ts` — extended (existing `computeInvoiceHash` tests untouched) with coverage for the new `computeInvoiceHashFromXml`, including a literal assertion that its genesis-value constant matches the documented base64-SHA-256 of `"0"`.
 - `sign-invoice.test.ts` — asserts a produced signature verifies against its own public key locally (Node's `crypto.verify`), and that tampering with the signed XML afterward fails verification.
 - `qr-payload-phase2.test.ts` — asserts correct TLV tag ordering/encoding for all 9 tags, mirroring the existing Phase-1 QR test's structure.
 
