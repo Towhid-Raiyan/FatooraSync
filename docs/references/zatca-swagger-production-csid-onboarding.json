@@ -1,0 +1,108 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "e-Invoicing Sandbox Release (2.1.0)",
+    "description": "ZATCA Integration Sandbox (ISB) Production CSID (Onboarding) API. Fetched from https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/users/api/v1/swagger/render?fileId=ONBOARDING on 2026-09-03.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal" }
+  ],
+  "paths": {
+    "/production/csids": {
+      "post": {
+        "tags": ["Cryptographic Stamp Identifier (Certificate) Endpoint(s)"],
+        "summary": "Issues an X509 Production Cryptographic Stamp Identifier (PCSID/Certificate) (CSID) based on submitted CSR.",
+        "description": "This Production CSID is a simulation of ZATCA rootCA; it is used to sign e-invoice documents and authenticate e-invoicing API calls, sent via the authentication header for those API calls.",
+        "security": [{ "BasicAuth": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object" },
+              "example": { "compliance_request_id": "1234567890123" }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "schema": { "type": "string" },
+            "description": "Username (Compliance Certificate) and Password (Secret) taken from the Compliance CSID response, put in the Authorize popup: Username = 'binarySecurityToken' (the Compliance Certificate), Password = 'secret'."
+          },
+          {
+            "name": "Accept-Version",
+            "in": "header",
+            "schema": { "type": "string" },
+            "required": true,
+            "value": "V2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns a Base64 encoded X509 certificate",
+            "content": {
+              "application/json": {
+                "schema": { "type": "string" },
+                "example": {
+                  "requestID": 1642424139872,
+                  "dispositionMessage": "ISSUED",
+                  "binarySecurityToken": "<base64 X509 certificate -- the Production CSID>",
+                  "secret": "<base64 secret used as Basic Auth password for Clearance/Reporting calls>"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP Bad Request. Returned when the submitted request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CertificatesErrorsResponse" },
+                "examples": {
+                  "Missing ComplianceSteps": { "value": { "errors": [{ "code": "Missing-ComplianceSteps", "message": "Compliance steps for this CSID are not yet complete" }] } },
+                  "Missing CurrentCCSID": { "value": { "errors": [{ "code": "Missing-CurrentCCSID", "message": "currentCCSID is a required header" }] } },
+                  "Invalid CurrentCCSID": { "value": { "errors": [{ "code": "Invalid-CurrentCCSID", "message": "currentCCSID is invalid" }] } },
+                  "Missing compliance request id": { "value": { "errors": [{ "code": "Missing-compliance_request_id", "message": "compliance_request_id is a required header" }] } },
+                  "Invalid ComplianceRequest Id": { "value": { "errors": [{ "code": "Invalid-ComplianceRequestId", "message": "The provided compliance_request_id is invalid" }] } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Returned when username and password are not added or added as wrong values.",
+            "content": {
+              "application/json": {
+                "examples": { "Unauthorized": { "summary": "Unauthorized", "value": { "timestamp": 1654514661409, "status": 401, "error": "Unauthorized", "message": "" } } }
+              }
+            }
+          },
+          "406": {
+            "description": "Returned when accept version header is anything other than V2",
+            "content": {
+              "text/plain;charset=UTF-8": { "examples": { "Not Acceptable": { "value": "This Version is not supported or not provided in the header." } } }
+            }
+          },
+          "500": {
+            "description": "HTTP Internal Server Error. Returned when the service faces internal errors.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorModel" },
+                "examples": { "InternalServerError": { "summary": "Internal Server Error", "value": { "code": "Invalid-Request", "message": "System failed to process your request" } } }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorModel": { "title": "ErrorModel", "type": "object", "properties": { "category": { "type": "string" }, "code": { "type": "string" }, "message": { "type": "string" } } },
+      "CertificatesErrorsResponse": { "title": "CertificatesErrorsResponse", "type": "object", "properties": { "errors": { "type": "array", "items": { "$ref": "#/components/schemas/ErrorModel" } } } }
+    },
+    "securitySchemes": {
+      "BasicAuth": { "type": "http", "scheme": "basic", "description": "Username: binarySecurityToken from the Compliance CSID response. Password: secret from the Compliance CSID response." }
+    }
+  },
+  "notes": "Key facts not obvious from the schema alone: (1) The request body's compliance_request_id comes from the Compliance CSID response's requestID field. (2) Auth for THIS call uses the Compliance CSID's own binarySecurityToken/secret as Basic Auth -- no OTP needed here, unlike /compliance. (3) A 400 Missing-ComplianceSteps means the Compliance Checks (COMPLIANCE_INVOICE API) haven't been run/passed yet for this compliance_request_id -- this is the real-world manifestation of the 'invalid response until compliance checks are completed' behavior documented in the Developer Portal Manual."
+}

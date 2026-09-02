@@ -1,0 +1,131 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "e-Invoicing Sandbox Release (2.1.0)",
+    "description": "ZATCA Integration Sandbox (ISB) Compliance Invoice API (the 'Compliance Checks' step). Fetched from https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/users/api/v1/swagger/render?fileId=COMPLIANCE_INVOICE on 2026-09-03.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal" }
+  ],
+  "paths": {
+    "/compliance/invoices": {
+      "post": {
+        "tags": ["Compliance Invoice"],
+        "summary": "It performs compliance checks on einvoice documents",
+        "description": "Performs compliance checks on e-invoice documents: Standard invoice, Standard debit note, Standard credit note, Simplified Invoice, Simplified credit note, Simplified debit note -- ONE endpoint handles all 6 document/type combinations. Call it once per document type/scenario you need to pass before onboarding can proceed.",
+        "operationId": "reportSingleInvoice",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "schema": { "type": "string" },
+            "description": "Basic Auth using the Compliance CSID's binarySecurityToken (username) and secret (password) from the Compliance CSID API response."
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "en or ar, defaults to en",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "Accept-Version",
+            "in": "header",
+            "schema": { "type": "string" },
+            "required": true,
+            "example": "V2"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/InvoiceRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "HTTP OK. Returned on successful validation.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceResultModel" } } }
+          },
+          "400": {
+            "description": "HTTP Bad Request. Returned when the submitted request/document is invalid. The response shape and error taxonomy differ by failure category -- see examples below, captured verbatim from the real sandbox.",
+            "examples": {
+              "KSA Rules Violation": {
+                "validationResults": {
+                  "infoMessages": [{ "type": "INFO", "code": "XSD_ZATCA_VALID", "category": "XSD validation", "message": "Complied with UBL 2.1 standards in line with ZATCA specifications", "status": "PASS" }],
+                  "warningMessages": [],
+                  "errorMessages": [
+                    { "type": "ERROR", "code": "BR-KSA-37", "category": "KSA", "message": "The seller address building number must contain 4 digits.", "status": "ERROR" },
+                    { "type": "ERROR", "code": "BR-KSA-09", "category": "KSA", "message": "Seller address must contain additional number (KSA-23), street name (BT-35), building number (KSA-17), postal code (BT-38), city (BT-37), Neighborhood (KSA-3), country code (BT-40).", "status": "ERROR" }
+                  ],
+                  "status": "ERROR"
+                },
+                "reportingStatus": "NOT_REPORTED",
+                "clearanceStatus": null,
+                "qrSellertStatus": null,
+                "qrBuyertStatus": null
+              },
+              "Invalid QR Code": {
+                "invoiceHash": "<hash>",
+                "status": "Not Reported",
+                "warnings": null,
+                "errors": [
+                  { "category": "QR-Code-Errors", "code": "Seller-Name", "message": "seller name does not match with qr code seller name" },
+                  { "code": "QR-Hashed-XML", "message": "Invalid The XML hash. The XML hash of the invoice does not match with QR Code xml hash" }
+                ]
+              },
+              "Missing QR Code": {
+                "invoiceHash": "<hash>", "status": "Not Reported", "warnings": null,
+                "errors": [{ "category": "QR-Code-Errors", "code": "Missing-QR-Code", "message": "Please include a digital signature in the invoice" }]
+              },
+              "Invalid Signature": {
+                "invoiceHash": "<hash>", "status": "Not Reported", "warnings": null,
+                "errors": [
+                  { "category": "Signature-Errors", "code": "X-509-Issuer-Name", "message": "Wrong X509IssuerName" },
+                  { "category": "Signature-Errors", "code": "Certificate", "message": "Wrong Invoice Certificate" },
+                  { "category": "Signature-Errors", "code": "xades-Signed-Properties-Digest-Value", "message": "Wrong xadesSignedPropertiesDigestValue" },
+                  { "category": "Signature-Errors", "code": "X509-Serial-Number", "message": "Wrong X509SerialNumber" },
+                  { "category": "Signature-Errors", "code": "Signature-Value", "message": "Wrong Signature Value" },
+                  { "category": "Signature-Errors", "code": "Signing-Certificate-Digest-Value", "message": "Wrong signingCertificateDigestValue" }
+                ]
+              },
+              "Missing Signature": {
+                "invoiceHash": "<hash>", "status": "Not Reported", "warnings": null,
+                "errors": [{ "category": "Signature-Errors", "code": "Missing-Signature", "message": "Please include a digital signature in the invoice" }]
+              },
+              "Invalid Authentication Certificate": {
+                "invoiceHash": "<hash>", "status": "Not Reported", "warnings": null,
+                "errors": [{ "category": "Authentication-Errors", "code": "Invalid-Authentication-Certificate", "message": "Please include a valid certificate in the header" }]
+              },
+              "Missing Authentication Certificate": {
+                "invoiceHash": "<hash>", "status": "Not Reported", "warnings": null,
+                "errors": [{ "category": "Authentication-Errors", "code": "Missing-Authentication-Certificate", "message": "Please include the missing certificate in the header" }]
+              }
+            }
+          },
+          "401": { "description": "Missing/wrong Basic Auth (Compliance CSID)." },
+          "406": { "description": "Accept-Version other than V2." },
+          "500": { "description": "HTTP Internal Server Error.", "schema": { "$ref": "#/components/schemas/ErrorModel" } }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorModel": { "title": "ErrorModel", "type": "object", "properties": { "category": { "type": "string" }, "code": { "type": "string" }, "message": { "type": "string" } } },
+      "WarningModel": { "title": "WarningModel", "type": "object", "properties": { "category": { "type": "string" }, "code": { "type": "string" }, "message": { "type": "string" } } },
+      "InvoiceRequest": { "title": "InvoiceRequest", "type": "object", "description": "invoiceHash + base64-encoded XML invoice.", "properties": { "invoiceHash": { "type": "string" }, "invoice": { "type": "string" } } },
+      "InvoiceResultModel": {
+        "title": "InvoiceResultModel", "type": "object",
+        "properties": {
+          "invoiceHash": { "type": "string" },
+          "status": { "type": "string", "enum": ["Reported", "Not Reported", "Accepted with Warnings"] },
+          "warnings": { "type": "array", "items": { "$ref": "#/components/schemas/WarningModel" } },
+          "erros": { "type": "array", "items": { "$ref": "#/components/schemas/ErrorModel" }, "note": "field is genuinely named 'erros' (typo) in ZATCA's real schema -- keep the typo when parsing the response, do not 'fix' it" }
+        }
+      }
+    }
+  },
+  "notes": "Key facts: (1) ONE endpoint (/compliance/invoices) handles all 6 required document-type checks -- the client calls it repeatedly with a different generated+signed XML each time (standard invoice, standard credit note, standard debit note, simplified invoice, simplified credit note, simplified debit note). (2) The failure taxonomy is genuinely layered and must be handled in this priority order for a real signing engine: XSD/UBL2.1 structural validity -> KSA business rules (BR-KSA-*, e.g. address format) -> QR code correctness (seller name match, hash match) -> digital signature correctness (X509 issuer name, certificate, XAdES signed-properties digest, serial number, signature value, signing-cert digest) -> authentication certificate presence/validity in the request header itself (separate from the invoice's own embedded certificate). (3) The 'KSA Rules Violation' example response has a DIFFERENT shape (validationResults.errorMessages) than every other 400 example (flat errors[] array) -- a real implementation's error-parsing code must handle both response shapes, not assume one."
+}

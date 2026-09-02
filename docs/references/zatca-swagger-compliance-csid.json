@@ -1,0 +1,112 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "e-Invoicing Sandbox Release (2.1.0)",
+    "description": "ZATCA Integration Sandbox (ISB) Compliance CSID API. Fetched from https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/users/api/v1/swagger/render?fileId=COMPLIANCE_CSID on 2026-09-03.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal" }
+  ],
+  "paths": {
+    "/compliance": {
+      "post": {
+        "tags": ["Compliance CSID (Certificate)"],
+        "summary": "Issues an X509 Compliance Cryptographic Stamp Identifier (CCSID/Certificate) (CSID) based on submitted CSR.",
+        "description": "This is a compliance CSID (CCSID) that is issued by the einvoicing system as it is a prerequisite to complete the compliance steps. The CCSID is sent in the authentication certificate header in the compliance api calls.\n\nThe CSR specification required to perform the Compliance API call is covered in section 4.3 of the Developer Portal user manual.",
+        "operationId": "ComplianceCertificate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object" },
+              "example": {
+                "csr": "<base64-encoded PEM CSR, see CSRRequest schema below>"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "OTP",
+            "in": "header",
+            "schema": { "type": "integer" },
+            "required": true,
+            "examples": {
+              "valid": { "value": "123345", "summary": "Valid" },
+              "invalid": { "value": "111111", "summary": "Invalid" },
+              "expired": { "value": "222222", "summary": "Expired" }
+            }
+          },
+          {
+            "name": "Accept-Version",
+            "in": "header",
+            "schema": { "type": "string" },
+            "required": true,
+            "value": "V2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": { "type": "string" },
+                "example": {
+                  "requestID": 1234567890123,
+                  "dispositionMessage": "ISSUED",
+                  "binarySecurityToken": "<base64 X509 certificate>",
+                  "secret": "<base64 secret used as Basic Auth password>"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP Bad Request. Returned when the submitted request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CertificatesErrorsResponse" },
+                "examples": {
+                  "Missing OTP": { "value": { "errors": [{ "code": "Missing-OTP", "message": "OTP is required field" }] } },
+                  "Invalid OTP": { "value": { "errors": [{ "code": "Invalid-OTP", "message": "The provided OTP is invalid" }] } },
+                  "Missing CSR": { "value": { "errors": [{ "code": "Missing-CSR", "message": "CSR is required field" }] } },
+                  "Invalid CSR": { "value": { "errors": [{ "code": "Invalid-CSR", "message": "The provided CSR is invalid" }] } }
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Returned when accept version header is anything other than V2",
+            "content": {
+              "text/plain;charset=UTF-8": {
+                "examples": { "Not Acceptable": { "value": "This Version is not supported or not provided in the header." } }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP Internal Server Error. Returned when the service faces internal errors.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorModel" },
+                "examples": {
+                  "InternalServerError": { "summary": "Internal Server Error", "value": { "code": "Invalid-Request", "message": "System failed to process your request" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "InfoModel": { "title": "InfoModel", "type": "object", "properties": { "message": { "type": "string" } } },
+      "ErrorModel": { "title": "ErrorModel", "type": "object", "properties": { "category": { "type": "string" }, "code": { "type": "string" }, "message": { "type": "string" } } },
+      "WarningModel": { "title": "WarningModel", "type": "object", "properties": { "category": { "type": "string" }, "code": { "type": "string" }, "message": { "type": "string" } } },
+      "CSRRequest": { "title": "CSRRequest", "type": "object", "properties": { "csr": { "type": "string" } } },
+      "CertificatesErrorsResponse": { "title": "CertificatesErrorsResponse", "type": "object", "properties": { "errors": { "type": "array", "items": { "$ref": "#/components/schemas/ErrorModel" } } } }
+    },
+    "securitySchemes": {
+      "BasicAuth": { "type": "http", "scheme": "basic", "description": "Username: binarySecurityToken from the Compliance CSID response. Password: secret from the Compliance CSID response." }
+    }
+  }
+}

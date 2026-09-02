@@ -1,0 +1,133 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "e-Invoicing Sandbox Release (2.1.0)",
+    "description": "ZATCA Integration Sandbox (ISB) Production CSID (Renewal) API. Fetched from https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/users/api/v1/swagger/render?fileId=RENEWAL on 2026-09-03.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal" }
+  ],
+  "paths": {
+    "/production/csids": {
+      "patch": {
+        "tags": ["Cryptographic Stamp Identifier (Certificate) Endpoint(s)"],
+        "summary": "Renews an X509 Certificate (CSID) based on submitted CSR.",
+        "operationId": "RenewCertificatesUsingPOST",
+        "security": [{ "BasicAuth": [] }],
+        "parameters": [
+          {
+            "name": "OTP",
+            "in": "header",
+            "description": "One time password generated from Fatoora portal",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "accept-language",
+            "in": "header",
+            "description": "en or ar, defaults to en",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "Accept-Version",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" },
+            "value": "V2"
+          }
+        ],
+        "requestBody": {
+          "description": "CSR Request in body as Base64.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CSRRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "returns a Base64 encoded X509 certificate",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" },
+                "example": {
+                  "requestID": 347,
+                  "tokenType": "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509v3",
+                  "dispositionMessage": "ISSUED",
+                  "binarySecurityToken": "<base64 X509 certificate -- the renewed Production CSID>",
+                  "secret": "<base64 secret used as Basic Auth password>"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP Bad Request. Returned when the submitted request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CertificatesErrorsResponse" },
+                "examples": {
+                  "Missing OTP": { "value": { "errors": [{ "code": "Missing-OTP", "message": "OTP is required field" }] } },
+                  "Invalid OTP": { "value": { "errors": [{ "code": "Invalid-OTP", "message": "The provided OTP is invalid" }] } },
+                  "Missing CSR": { "value": { "errors": [{ "code": "Missing-CSR", "message": "CSR is required field" }] } },
+                  "Invalid CSR": { "value": { "errors": [{ "code": "Invalid-CSR", "message": "The provided CSR is invalid" }] } },
+                  "Missing currentCSID": { "value": { "errors": [{ "code": "Missing-currentCSID", "message": "currentCSID is required field" }] } },
+                  "Invalid currentCSID": { "value": { "errors": [{ "code": "Invalid-currentCSID", "message": "The provided currentCSID is invalid" }] } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Returned when username and password (the current Production CSID's binarySecurityToken/secret, via Basic Auth) are not added or wrong.",
+            "content": {
+              "application/json": {
+                "examples": { "Unauthorized": { "summary": "Unauthorized", "value": { "timestamp": 1654514661409, "status": 401, "error": "Unauthorized", "message": "" } } }
+              }
+            }
+          },
+          "406": {
+            "description": "Returned when accept version header is anything other than V2",
+            "content": { "text/plain;charset=UTF-8": { "examples": { "Not Acceptable": { "value": "This Version is not supported or not provided in the header." } } } }
+          },
+          "428": {
+            "description": "Renewal request rejected because the CSR/entity is no longer compliant -- effectively a re-check gate on renewal, separate from the original onboarding compliance checks.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" },
+                "example": {
+                  "requestID": 1234567890123,
+                  "tokenType": null,
+                  "dispositionMessage": "NOT_COMPLIANT",
+                  "binarySecurityToken": "<base64, a fresh Compliance CSID issued as part of the re-check>",
+                  "secret": "<base64>",
+                  "errors": null
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP Internal Server Error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorModel" },
+                "examples": { "InternalServerError": { "value": { "category": "HTTP-Errors", "code": "500", "message": "Something went wrong and caused an Internal Server Error." } } }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorModel": { "title": "ErrorModel", "type": "object", "properties": { "category": { "type": "string" }, "code": { "type": "string" }, "message": { "type": "string" } } },
+      "CSRRequest": { "title": "CSRRequest", "properties": { "csr": { "type": "string" } } },
+      "CertificatesErrorsResponse": { "title": "CertificatesErrorsResponse", "type": "object", "properties": { "errors": { "type": "array", "items": { "$ref": "#/components/schemas/ErrorModel" } } } }
+    },
+    "securitySchemes": {
+      "BasicAuth": { "type": "http", "scheme": "basic", "description": "Username/password: the CURRENT Production CSID's binarySecurityToken/secret (the one being renewed)." }
+    }
+  },
+  "notes": "Key facts not obvious from the schema alone: (1) Renewal is a PATCH on the SAME /production/csids path the Onboarding POST uses. (2) Renewal needs a FRESH OTP (per the manual, generated again from the Fatoora portal) -- confirms renewal is not a fully unattended background job, it needs the tenant's action again, same as initial onboarding. (3) Auth for the renewal call itself is Basic Auth using the CURRENT (about-to-expire) Production CSID's own credentials, not the Compliance CSID's. (4) A 428 NOT_COMPLIANT response hands back a fresh Compliance CSID inline, implying a renewal can silently fall back into a mini re-onboarding (a fresh compliance-check round) if the entity's compliance status needs re-verification -- this is a meaningfully different failure shape than initial onboarding's plain 400s and worth its own state in a tracker."
+}

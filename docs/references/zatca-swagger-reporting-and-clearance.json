@@ -1,0 +1,39 @@
+{
+  "_note": "These two APIs are for LIVE per-invoice submission after a tenant is fully onboarded -- explicitly deferred as a separate future project per the 2026-09-02 credit-note-issuance-adjacent ZATCA Phase 2 design conversation. Saved here for reference when that project starts. Condensed (structure + parameters + response codes only) from https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/users/api/v1/swagger/render?fileId=REPORTING and ?fileId=CLEARANCE, fetched 2026-09-03.",
+  "reporting": {
+    "path": "/invoices/reporting/single",
+    "method": "POST",
+    "summary": "Reports a single invoice (B2C/Simplified documents -- submitted within 24h after issuance, no pre-clearance needed).",
+    "auth": "Basic Auth using the Production CSID's binarySecurityToken (username) / secret (password).",
+    "requiredHeaders": ["Authorization", "Clearance-Status (\"0\" or \"1\")", "Accept-Version (V2)"],
+    "optionalHeaders": ["accept-language (en/ar)"],
+    "requestBody": "InvoiceRequest: { invoiceHash, invoice (base64 XML) }",
+    "responseCodes": {
+      "200": "Returned on successful validation.",
+      "202": "Accepted with warnings.",
+      "400": "Bad Request -- invalid submission.",
+      "401": "Missing/wrong Basic Auth.",
+      "406": "Accept-Version other than V2.",
+      "409": "Invoice was already Reported successfully earlier -- idempotency signal.",
+      "500": "Internal Server Error."
+    }
+  },
+  "clearance": {
+    "path": "/invoices/clearance/single",
+    "method": "POST",
+    "summary": "Clears a single invoice (B2B/Standard documents -- must clear BEFORE reaching the buyer).",
+    "auth": "Basic Auth using the Production CSID's binarySecurityToken (username) / secret (password).",
+    "requiredHeaders": ["Authorization", "Clearance-Status (\"0\" or \"1\")", "Accept-Version (V2)"],
+    "optionalHeaders": ["accept-language (en/ar)"],
+    "requestBody": "InvoiceRequest: { invoiceHash, invoice (base64 XML) }",
+    "responseCodes": {
+      "200": "Cleared successfully.",
+      "202": "Cleared with warnings.",
+      "208": "Invoice Hash Previously Submitted -- idempotency signal.",
+      "303": "See Other -- returned when a Standard Invoice is submitted here while clearance is deactivated for the tenant; must resubmit via the Reporting endpoint instead.",
+      "400": "Bad Request -- invalid submission.",
+      "401": "Missing/wrong Basic Auth.",
+      "500": "Internal Server Error."
+    }
+  }
+}
