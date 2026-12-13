@@ -378,6 +378,7 @@ export const en: Dictionary = {
     scanWithCamera: "Scan with camera",
     title: "Scan Barcode",
     hint: "Point your camera at a barcode",
+    tapToStart: "Tap to start the camera",
     cameraError: "Couldn't access the camera. Check permissions and try again, or enter the barcode manually.",
   },
   a11y: {

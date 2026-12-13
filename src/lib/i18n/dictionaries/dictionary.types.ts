@@ -376,6 +376,7 @@ export interface Dictionary {
     scanWithCamera: string;
     title: string;
     hint: string;
+    tapToStart: string;
     cameraError: string;
   };
   a11y: {
