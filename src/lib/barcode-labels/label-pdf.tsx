@@ -10,16 +10,15 @@ export interface LabelPdfProps {
   labelHeightMm: number;
 }
 
-// Labels print off a continuous roll, not a fixed-length sheet -- same reason
-// the thermal receipt PDFs (receipt-pdf.tsx) use a dynamically computed page
-// height instead of a fixed size. One page, one label per `copies` count,
-// stacked vertically at the tenant's configured label size (Settings.labelWidthMm/
-// labelHeightMm).
+// One page per label, each page exactly the tenant's configured label size
+// (Settings.labelWidthMm/labelHeightMm). A die-cut roll feeds on the gap
+// between labels, so a single page holding every copy -- the way a continuous
+// receipt roll works -- would make the printer run past the sticker. Keeping
+// one label per page is also what lets the driver's stock size line up with
+// the job.
 export function LabelPdfDocument({ tenantTradeName, items, labelWidthMm, labelHeightMm }: LabelPdfProps) {
   const widthPt = labelWidthMm * MM_TO_PT;
   const labelHeightPt = labelHeightMm * MM_TO_PT;
-  const totalCopies = items.reduce((sum, item) => sum + item.copies, 0);
-  const heightPt = Math.max(labelHeightPt, totalCopies * labelHeightPt);
 
   const styles = StyleSheet.create({
     page: { fontFamily: "Helvetica" },
@@ -29,8 +28,6 @@ export function LabelPdfDocument({ tenantTradeName, items, labelWidthMm, labelHe
       alignItems: "center",
       justifyContent: "center",
       paddingVertical: 4,
-      borderBottomWidth: 0.5,
-      borderColor: "#CCCCCC",
     },
     tradeName: { fontSize: 8, fontWeight: "bold", textAlign: "center" },
     barcode: { width: widthPt * 0.8, height: Math.max(labelHeightPt * 0.32, 18), marginTop: 2 },
@@ -47,9 +44,14 @@ export function LabelPdfDocument({ tenantTradeName, items, labelWidthMm, labelHe
 
   return (
     <Document>
-      <Page size={[widthPt, heightPt]} style={styles.page}>
-        {labels.map((item, index) => (
-          <View key={`${item.productId}-${index}`} style={styles.label}>
+      {labels.map((item, index) => (
+        <Page
+          key={`${item.productId}-${index}`}
+          size={[widthPt, labelHeightPt]}
+          style={styles.page}
+          wrap={false}
+        >
+          <View style={styles.label}>
             <Text style={styles.tradeName}>{tenantTradeName}</Text>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's Image (a PDF drawing primitive), not an HTML img element */}
             <Image src={item.barcodeDataUrl} style={styles.barcode} />
@@ -58,8 +60,8 @@ export function LabelPdfDocument({ tenantTradeName, items, labelWidthMm, labelHe
             <Text style={styles.price}>SAR {item.price}</Text>
             <Text style={styles.caption}>(Incl. of all taxes)</Text>
           </View>
-        ))}
-      </Page>
+        </Page>
+      ))}
     </Document>
   );
 }

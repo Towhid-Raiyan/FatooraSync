@@ -61,6 +61,9 @@ export interface Dictionary {
     saveChanges: string;
     cashierCanManageCatalog: string;
     labelSize: string;
+    labelSizePreset: string;
+    labelSizeCustom: string;
+    labelSizeHint: string;
     labelWidth: string;
     labelHeight: string;
     savedToast: string;

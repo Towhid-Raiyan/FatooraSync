@@ -193,6 +193,11 @@
     max-height: none !important;
     max-width: none !important;
     padding: 0 !important;
+    /* Ancestors are app chrome (the dialog's preview box, for one). Their
+       borders and margins would offset an exactly-sized label page by a pixel
+       or two, which is enough to push the first label onto a second page. */
+    border: 0 !important;
+    margin: 0 !important;
   }
   /* Tailwind v4 sets this dialog's centering offset via the standalone `translate`
      property (not `transform`), so it survives the position:static reset above

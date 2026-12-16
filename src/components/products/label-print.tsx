@@ -28,15 +28,29 @@ export function LabelPrintHtml({
   }
 
   return (
-    // Labels print off a continuous roll, not a fixed sheet -- same reasoning
-    // as the thermal receipt templates: width comes from the tenant's
-    // configured label size, height is just as many repeated labels as requested.
-    <div id="print-target" className="mx-auto bg-white" style={{ width: `${labelWidthMm}mm` }} dir="ltr">
+    // One page per label. A die-cut roll feeds on the gap between labels, so
+    // each page has to be exactly one label: one tall page makes the printer
+    // run past the sticker, and an A4 page makes it print in the corner of a
+    // sheet that isn't there. The two lengths must both be concrete --
+    // `size: 50mm auto` is not valid CSS, browsers drop the declaration and
+    // fall back to A4, which is what put a 50mm column in the middle of an A4
+    // job and left the labels blank.
+    <div
+      id="print-target"
+      className="mx-auto bg-white print:mx-0"
+      style={{ width: `${labelWidthMm}mm` }}
+      dir="ltr"
+    >
       {labels.map((item, index) => (
         <div
           key={`${item.productId}-${index}`}
-          className="flex flex-col items-center justify-center border-b border-dashed border-gray-300 px-1 text-center text-black"
-          style={{ height: `${labelHeightMm}mm`, breakInside: "avoid" }}
+          className="flex flex-col items-center justify-center overflow-hidden border-b border-dashed border-gray-300 px-1 text-center text-black print:border-b-0"
+          style={{
+            width: `${labelWidthMm}mm`,
+            height: `${labelHeightMm}mm`,
+            breakInside: "avoid",
+            breakAfter: index === labels.length - 1 ? "auto" : "page",
+          }}
         >
           <div className="text-[8px] font-bold">{tenantTradeName}</div>
           {/* eslint-disable-next-line @next/next/no-img-element -- a generated data: URL, not an optimizable static asset */}
@@ -57,7 +71,8 @@ export function LabelPrintHtml({
 
       <style>{`
         @media print {
-          @page { size: ${labelWidthMm}mm auto; margin: 0; }
+          @page { size: ${labelWidthMm}mm ${labelHeightMm}mm; margin: 0; }
+          #print-target { margin: 0 !important; }
         }
       `}</style>
     </div>
