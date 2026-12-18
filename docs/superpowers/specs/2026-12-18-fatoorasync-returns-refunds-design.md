@@ -1,6 +1,6 @@
 # FatooraSync — Product Returns & Refunds — Design Spec
 
-**Status:** Draft — for review
+**Status:** Draft — open items resolved, awaiting approval
 **Last updated:** 2026-12-18
 **Builds on:** `2026-09-02-fatoorasync-credit-note-issuance-design.md` (credit notes already exist and are live) and `2026-09-03-fatoorasync-zatca-signing-engine-design.md` (Phase 2, not yet wired to the live save path).
 
@@ -32,7 +32,7 @@ The live demo at `/demo/returns` shows the intended screen flow; this spec is th
 - Extended return form with live totals, validation, responsive layout, English/Arabic i18n.
 - Updated thermal/A4/PDF credit-note printouts showing original receipt, reason, and refund method/reference.
 - New `/returns` page: read-only register of issued returns (credit notes).
-- Direct **Return** action on Receipt History rows; rename the **Issue Credit Note** button inside the receipt print preview to **Return / Refund**.
+- Direct **Return items** action on Receipt History rows; rename the **Issue Credit Note** button inside the receipt print preview to **Return items**.
 - ZATCA Phase-2-ready data and mapping notes (this repo still writes only the Phase-1 hash chain and QR; the Phase-2 UBL builder lives in the signing-engine worktree).
 
 **Out of scope (deliberately):**
@@ -71,11 +71,11 @@ The live demo at `/demo/returns` shows the intended screen flow; this spec is th
 
 Entry point for every return.
 
-- Each row (desktop table and mobile card list) gets a **Return** action next to **View**.
+- Each row (desktop table and mobile card list) gets a **Return items** action next to **View**.
   - `hasRemainingReturnable === true` → active button/link to `/receipts/[id]/credit-note`.
-  - `hasRemainingReturnable === false` → disabled Return button with a "Fully returned" badge/label.
-- The receipt print preview (`PrintModal`, opened by **View**) shows the existing action button inside the receipt, relabeled **Return / Refund**, when `hasRemainingCreditableLines` is true. It links to the same `/receipts/[id]/credit-note` page.
-- The standalone receipt print page (`/receipts/[id]/print`, used after saving a receipt) keeps the same button, relabeled.
+  - `hasRemainingReturnable === false` → disabled Return items button with a "Fully returned" badge/label.
+- The receipt print preview (`PrintModal`, opened by **View**) shows the existing action button inside the receipt, relabeled **Return items**, when `hasRemainingCreditableLines` is true. It links to the same `/receipts/[id]/credit-note` page.
+- The standalone receipt print page (`/receipts/[id]/print`, used after saving a receipt) keeps the same button, relabeled **Return items**.
 
 ### 4.2 Return & Refund form (`/receipts/[id]/credit-note`)
 
@@ -119,7 +119,7 @@ This is the modal-free full page that currently holds the basic credit-note form
 - Lists every `CREDIT_NOTE` document for the tenant, newest first. Columns:
   - Credit note # (link to `/credit-notes/[id]/print`)
   - Date
-  - Original receipt # + customer (name, VAT ID) — link opens the receipt preview (or Receipt History search if the receipt modal is not available from this page)
+  - Original receipt # + customer (name, VAT ID) — clicking opens the receipt preview modal (`PrintModal kind="receipt"`) directly on the `/returns` page, matching Receipt History's View action
   - Items returned (short summary / count)
   - Refund method (+ bank reference if present)
   - Refunded amount (credit note grand total)
@@ -419,7 +419,7 @@ Tenant-scoped; any signed-in user with tenant access.
 ### 7.5 Receipt print data (`GET /api/receipts/[id]/print-data`) & `getDocumentPrintData`
 
 - `getDocumentPrintData(tenantId, id, type)` includes `creditNoteOf` (at least `number`, `uuid`) and `refund` for credit notes; existing `customer` and `lines` stay.
-- Receipt print-data API response adds `hasRemainingCreditableLines` so `PrintModal` can pass it through to `ReceiptPrintThermal`/`ReceiptPrintA4` and show the **Return / Refund** button in the preview.
+- Receipt print-data API response adds `hasRemainingCreditableLines` so `PrintModal` can pass it through to `ReceiptPrintThermal`/`ReceiptPrintA4` and show the **Return items** button in the preview.
 - Credit-note print page and PDF route pass the extended document (including `creditNoteOf` number) to the print/PDF components.
 
 ## 8. Pages, components & files
@@ -427,7 +427,7 @@ Tenant-scoped; any signed-in user with tenant access.
 **New**
 
 - `src/app/(app)/returns/page.tsx` — server page: auth, fetch initial `getCreditNotesList` page (or call shared query helper), render `ReturnsClient`.
-- `src/components/returns/returns-client.tsx` — search/date filters, desktop table (`hidden md:block`) and mobile cards, pagination, empty state with link to `/receipts`, links to `/credit-notes/[id]/print`.
+- `src/components/returns/returns-client.tsx` — search/date filters, desktop table (`hidden md:block`) and mobile cards, pagination, empty state with link to `/receipts`, links to `/credit-notes/[id]/print`, and the original-receipt link opening `PrintModal kind="receipt"` on the same page.
 - `src/lib/receipts/returns.ts` (or similar) — tenant-scoped `listCreditNotes` / `getCreditNoteById` shared helpers used by API + pages.
 - `src/lib/receipts/return-summary.ts` (optional) — `getReceiptReturnStatuses`.
 
@@ -443,7 +443,7 @@ Tenant-scoped; any signed-in user with tenant access.
 - `src/components/receipts/receipt-history-client.tsx` — Return action + Fully returned state (desktop and mobile).
 - `src/components/receipts/credit-note-form.tsx` — full rebuild per §4.2 (or split into `return-form.tsx` + subcomponents). Uses extended `CreditableLinesResponse` passed from `src/app/(app)/receipts/[id]/credit-note/page.tsx`.
 - `src/components/receipts/receipt-print-thermal.tsx`, `receipt-print-a4.tsx`, `src/lib/receipts/receipt-pdf.ts(x)`, `receipt-pdf-a4.ts(x)` — credit-note extras: original receipt #, reason, refund method/reference; tolerate missing fields on legacy notes.
-- `src/components/receipts/issue-credit-note-button.tsx` — label from dictionary ("Return / Refund").
+- `src/components/receipts/issue-credit-note-button.tsx` — label from dictionary ("Return items").
 - `src/components/shell/nav-items.ts` + dictionary `nav` — add `returns`.
 - `src/lib/i18n/dictionaries/dictionary.types.ts`, `en.ts`, `ar.ts` — all new strings under `returns`, plus receipt-history button/badge labels and print-chrome relabel; keep full English/Arabic parity.
 
@@ -507,7 +507,7 @@ Follow existing TDD conventions (vitest; route tests mock `auth`/Prisma like `sr
 - Existing credit notes remain viewable/printable and appear in `/returns` with empty refund/reason where not recorded.
 - No feature flag: the return UI, APIs, and `/returns` page ship together.
 
-## 12. Open items for review
+## 12. Resolved during review
 
-- Confirm the `/returns` row action "original receipt" should open the receipt preview modal (reusing `PrintModal` on that page) vs. simply linking to `/receipts?search=<receipt number>`. Recommended: open the receipt preview modal directly (reuses existing component; no navigation away).
-- Confirm whether the receipt print preview button text should be **"Return / Refund"** (recommended) or **"Return items"** everywhere (Receipt History row and print preview).
+- **Original-receipt link on `/returns`**: opens the receipt preview modal (`PrintModal kind="receipt"`) directly on the `/returns` page.
+- **Button wording**: **"Return items"** everywhere — Receipt History row action, receipt print preview button, and the return page title/action.
