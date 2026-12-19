@@ -24,7 +24,8 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [printModalId, setPrintModalId] = useState<string | null>(null);
+  const [receiptModalId, setReceiptModalId] = useState<string | null>(null);
+  const [creditNoteModalId, setCreditNoteModalId] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstRun = useRef(true);
 
@@ -161,12 +162,13 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
                   {data.returns.map((row) => (
                     <TableRow key={row.id}>
                       <TableCell className="font-mono text-xs">
-                        <Link
-                          href={`/credit-notes/${row.id}/print`}
+                        <button
+                          type="button"
+                          onClick={() => setCreditNoteModalId(row.id)}
                           className="font-semibold text-heading hover:underline"
                         >
                           #{row.number}
-                        </Link>
+                        </button>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-xs">
                         {formatRiyadhDate(row.createdAt)}
@@ -175,7 +177,7 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
                         {row.originalReceipt ? (
                           <button
                             type="button"
-                            onClick={() => setPrintModalId(row.originalReceipt!.id)}
+                            onClick={() => setReceiptModalId(row.originalReceipt!.id)}
                             className="text-start hover:underline"
                           >
                             <div className="font-medium text-heading">
@@ -219,10 +221,12 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
                         {row.issuedByEmail ?? "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="outline" size="sm" asChild>
-                          <Link href={`/credit-notes/${row.id}/print`}>
-                            {dict.returns.ledger.openPrint}
-                          </Link>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCreditNoteModalId(row.id)}
+                        >
+                          {dict.returns.ledger.openPrint}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -236,12 +240,13 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
                 <li key={row.id} className="flex flex-col gap-3 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <Link
-                        href={`/credit-notes/${row.id}/print`}
+                      <button
+                        type="button"
+                        onClick={() => setCreditNoteModalId(row.id)}
                         className="font-mono text-sm font-semibold text-heading hover:underline"
                       >
                         #{row.number}
-                      </Link>
+                      </button>
                       <div className="mt-0.5 text-[11px] text-muted-fg">
                         {formatRiyadhDate(row.createdAt)}
                       </div>
@@ -254,7 +259,7 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
                   {row.originalReceipt && (
                     <button
                       type="button"
-                      onClick={() => setPrintModalId(row.originalReceipt!.id)}
+                      onClick={() => setReceiptModalId(row.originalReceipt!.id)}
                       className="text-start text-xs text-body hover:underline"
                     >
                       <span className="text-muted-fg">{dict.returns.originalReceipt}: </span>
@@ -292,10 +297,12 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
                         <span className="text-xs text-muted-fg">—</span>
                       )}
                     </div>
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/credit-notes/${row.id}/print`}>
-                        {dict.returns.ledger.openPrint}
-                      </Link>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCreditNoteModalId(row.id)}
+                    >
+                      {dict.returns.ledger.openPrint}
                     </Button>
                   </div>
                 </li>
@@ -332,8 +339,13 @@ export function ReturnsClient({ initial }: { initial: CreditNotesListResult }) {
 
       <PrintModal
         kind="receipt"
-        documentId={printModalId}
-        onOpenChange={(open) => !open && setPrintModalId(null)}
+        documentId={receiptModalId}
+        onOpenChange={(open) => !open && setReceiptModalId(null)}
+      />
+      <PrintModal
+        kind="credit-note"
+        documentId={creditNoteModalId}
+        onOpenChange={(open) => !open && setCreditNoteModalId(null)}
       />
     </div>
   );

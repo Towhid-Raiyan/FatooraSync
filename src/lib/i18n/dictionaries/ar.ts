@@ -310,6 +310,7 @@ export const ar: Dictionary = {
     print: "طباعة",
     receiptTitle: "فاتورة",
     quotationTitle: "عرض سعر",
+    creditNoteTitle: "إشعار دائن",
     issueCreditNote: "إرجاع عناصر",
   },
   staff: {

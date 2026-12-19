@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Loader2Icon } from "lucide-react";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,16 @@ interface PrintDataDocument {
   notes: string | null;
   customer: { name: string; vatId: string | null; crNumber: string | null; phone: string | null; address: string | null };
   lines: PrintDataLine[];
+  reason?: string | null;
+  creditNoteOf?: { number: number } | null;
+  refund?: {
+    method: "CASH" | "BANK_TRANSFER";
+    reference: string | null;
+    amount?: string;
+  } | null;
 }
+
+export type PrintModalKind = "receipt" | "quotation" | "credit-note";
 
 interface PrintData {
   printFormat: "THERMAL" | "A4";
@@ -56,7 +66,7 @@ export function PrintModal({
   initialData,
   onOpenChange,
 }: {
-  kind: "receipt" | "quotation";
+  kind: PrintModalKind;
   documentId: string | null;
   initialData?: PrintData | null;
   onOpenChange: (open: boolean) => void;
@@ -75,7 +85,11 @@ export function PrintModal({
     }
     requestedIdRef.current = documentId;
     setLoading(true);
-    fetch(`/api/${kind}s/${documentId}/print-data`)
+    const printDataUrl =
+      kind === "credit-note"
+        ? `/api/credit-notes/${documentId}/print-data`
+        : `/api/${kind}s/${documentId}/print-data`;
+    fetch(printDataUrl)
       .then((response) => {
         if (!response.ok) throw new Error("failed to load print data");
         return response.json();
@@ -112,7 +126,11 @@ export function PrintModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] w-full max-w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-6xl">
         <DialogTitle className="sr-only">
-          {kind === "receipt" ? dict.printChrome.receiptTitle : dict.printChrome.quotationTitle}
+          {kind === "receipt"
+            ? dict.printChrome.receiptTitle
+            : kind === "quotation"
+              ? dict.printChrome.quotationTitle
+              : dict.printChrome.creditNoteTitle}
         </DialogTitle>
         {loading || !data || !documentForPrint ? (
           <div className="flex items-center justify-center py-24">
@@ -121,7 +139,23 @@ export function PrintModal({
         ) : (
           <>
             <div className="min-h-0 flex-1 overflow-auto">
-              {kind === "receipt" ? (
+              {kind === "credit-note" ? (
+                data.printFormat === "A4" ? (
+                  <ReceiptPrintA4
+                    tenant={data.tenant as never}
+                    document={documentForPrint as never}
+                    qrImageDataUrl={data.qrImageDataUrl}
+                    showPrintButton={false}
+                  />
+                ) : (
+                  <ReceiptPrintThermal
+                    tenant={data.tenant as never}
+                    document={documentForPrint as never}
+                    qrImageDataUrl={data.qrImageDataUrl}
+                    showPrintButton={false}
+                  />
+                )
+              ) : kind === "receipt" ? (
                 data.printFormat === "A4" ? (
                   <ReceiptPrintA4
                     tenant={data.tenant as never}
@@ -147,9 +181,22 @@ export function PrintModal({
             </div>
 
             <DialogFooter>
+              {kind === "credit-note" && (
+                <Button variant="outline" asChild>
+                  <Link href="/receipts">{dict.returns.backToReceiptHistory}</Link>
+                </Button>
+              )}
               {!initialData && (
                 <Button variant="outline" asChild>
-                  <a href={`/api/${kind}s/${documentId}/pdf`}>{dict.common.download}</a>
+                  <a
+                    href={
+                      kind === "credit-note"
+                        ? `/api/credit-notes/${documentId}/pdf`
+                        : `/api/${kind}s/${documentId}/pdf`
+                    }
+                  >
+                    {dict.common.download}
+                  </a>
                 </Button>
               )}
               <Button variant="primary" onClick={() => window.print()}>

@@ -310,6 +310,7 @@ export const en: Dictionary = {
     print: "Print",
     receiptTitle: "Receipt",
     quotationTitle: "Quotation",
+    creditNoteTitle: "Credit note",
     issueCreditNote: "Return items",
   },
   staff: {

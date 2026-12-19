@@ -105,9 +105,11 @@ This is the modal-free full page that currently holds the basic credit-note form
 9. **Submit**: `POST /api/credit-notes` once per mount with a generated idempotency key (§6.4). Button shows saving state and is disabled while in flight. Success (200 replay or 201) redirects to `/credit-notes/[id]/print` for the credit note. If the server returns a validation error, show it inline; if network fails, keep the form state and reuse the same idempotency key on retry.
 10. Each step/screen begins at the top of the app `<main>` scroll container.
 
-### 4.3 Credit note print page (`/credit-notes/[id]/print`)
+### 4.3 Credit note print page (`/credit-notes/[id]/print`) and preview modal
 
-- Destination after a successful return. Reuses the existing thermal/A4 print components and PDF export.
+- Viewing an issued credit note (from `/returns`, prior returns on the return form, or right after submitting a return) opens the shared `PrintModal` (`kind="credit-note"`) with the fixed footer showing **Print**, **Download** and **Back to Receipt History** without scrolling, matching Receipt History and Quotation History.
+- The full page `/credit-notes/[id]/print` remains as a direct-link fallback, and shows a top toolbar with **Back to Receipt History** and **Print** visible without scrolling (hidden when printing).
+- Reuses the existing thermal/A4 print components and PDF export.
 - Shows credit note number, timestamp (Riyadh time + Hijri date, matching receipts), customer, original receipt number, reason, line items, subtotal/VAT/grand total, refund method (+ reference), notes if present, QR image.
 - Works for legacy credit notes created before this feature (missing reason/refund: those lines are simply omitted).
 - Print page and `/api/credit-notes/[id]/pdf` read the same extended `getDocumentPrintData`.
@@ -117,14 +119,14 @@ This is the modal-free full page that currently holds the basic credit-note form
 - New nav entry **Returns** (`nav.returns`) linking to `/returns`, visible to all users (Owner and Cashier).
 - Server-rendered first page like `/receipts`, with a client component for search/filter/pagination (same pattern as `ReceiptHistoryClient`).
 - Lists every `CREDIT_NOTE` document for the tenant, newest first. Columns:
-  - Credit note # (link to `/credit-notes/[id]/print`)
+  - Credit note # (opens the credit note preview modal directly on `/returns`)
   - Date
   - Original receipt # + customer (name, VAT ID) — clicking opens the receipt preview modal (`PrintModal kind="receipt"`) directly on the `/returns` page, matching Receipt History's View action
   - Items returned (short summary / count)
   - Refund method (+ bank reference if present)
   - Refunded amount (credit note grand total)
   - Issued by (user email; "—" for legacy notes)
-  - Actions: **Open / Print**
+  - Actions: **Open / Print** (opens the same credit note preview modal)
 - Filters: date from/to, free-text search (credit note #, receipt #, customer name, customer VAT ID), page pagination (`PAGE_SIZE` from `src/lib/receipts/constants.ts`).
 - **No creation controls.** Empty state: "No returns yet" + explanatory text + link/button to Receipt History (`/receipts`).
 - Legacy credit notes (no `Refund` row) still appear; method/reference show "—", amount is the credit note grand total.
@@ -511,3 +513,4 @@ Follow existing TDD conventions (vitest; route tests mock `auth`/Prisma like `sr
 
 - **Original-receipt link on `/returns`**: opens the receipt preview modal (`PrintModal kind="receipt"`) directly on the `/returns` page.
 - **Button wording**: **"Return items"** everywhere — Receipt History row action, receipt print preview button, and the return page title/action.
+- **Credit note preview modal**: Clicking a credit note on `/returns` (or a prior return on the return form, or submitting a return) opens a `PrintModal` (`kind="credit-note"`) like receipts/quotations, with Print, Download and Back to Receipt History always visible in the footer; standalone `/credit-notes/[id]/print` shows a top toolbar with Print and Back to Receipt History.

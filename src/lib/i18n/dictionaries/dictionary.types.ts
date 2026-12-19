@@ -302,6 +302,7 @@ export interface Dictionary {
     print: string;
     receiptTitle: string;
     quotationTitle: string;
+    creditNoteTitle: string;
     issueCreditNote: string;
   };
   staff: {

@@ -29,6 +29,7 @@ import {
 } from "@/lib/receipts/calculate-totals";
 import type { CreditableLine, CreditableLinesResult } from "@/lib/receipts/creditable-lines";
 import { cn } from "@/lib/utils";
+import { PrintModal } from "@/components/documents/print-modal";
 
 type RefundMethod = "CASH" | "BANK_TRANSFER";
 
@@ -117,6 +118,7 @@ export function CreditNoteForm({ creditable }: { creditable: CreditableLinesResu
   const BackIcon = locale === "ar" ? ArrowRight : ArrowLeft;
   const rootRef = useRef<HTMLDivElement>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
+  const submittedCreditNoteRef = useRef(false);
 
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [restock, setRestock] = useState<Record<string, boolean>>(() =>
@@ -128,6 +130,7 @@ export function CreditNoteForm({ creditable }: { creditable: CreditableLinesResu
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [creditNoteModalId, setCreditNoteModalId] = useState<string | null>(null);
 
   useEffect(() => {
     const main = rootRef.current?.closest("main");
@@ -345,7 +348,8 @@ export function CreditNoteForm({ creditable }: { creditable: CreditableLinesResu
         setError(dict.common.somethingWentWrong);
         return;
       }
-      router.push(`/credit-notes/${body.id}/print`);
+      submittedCreditNoteRef.current = true;
+      setCreditNoteModalId(body.id);
     } catch {
       // Keep the idempotency key so a retry after a network failure replays
       // safely instead of issuing a second credit note.
@@ -426,12 +430,13 @@ export function CreditNoteForm({ creditable }: { creditable: CreditableLinesResu
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link
-                        href={`/credit-notes/${prior.id}/print`}
-                        className="font-semibold text-heading hover:underline"
+                      <button
+                        type="button"
+                        onClick={() => setCreditNoteModalId(prior.id)}
+                        className="text-start font-semibold text-heading hover:underline"
                       >
                         {dict.inventory.creditNoteLabel(prior.number)}
-                      </Link>
+                      </button>
                       <div className="mt-0.5 text-[11px] text-muted-fg">
                         {formatRiyadhDateTime(prior.createdAt)}
                       </div>
@@ -826,6 +831,19 @@ export function CreditNoteForm({ creditable }: { creditable: CreditableLinesResu
           </aside>
         </div>
       </form>
+
+      <PrintModal
+        kind="credit-note"
+        documentId={creditNoteModalId}
+        onOpenChange={(open) => {
+          if (open) return;
+          setCreditNoteModalId(null);
+          if (submittedCreditNoteRef.current) {
+            submittedCreditNoteRef.current = false;
+            router.push("/receipts");
+          }
+        }}
+      />
     </div>
   );
 }

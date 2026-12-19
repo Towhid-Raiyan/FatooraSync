@@ -81,6 +81,8 @@ describe("GET /api/credit-notes/[id]/print-data", () => {
     );
     expect(response.status).toBe(200);
     const body = await response.json();
+    expect(body.document.id).toBe(creditNoteId);
+    expect(body.document.type).toBe("CREDIT_NOTE");
     expect(body.document.number).toBe(1);
     expect(body.document.lines).toHaveLength(1);
     expect(body.document.reason).toBe("Damaged item");

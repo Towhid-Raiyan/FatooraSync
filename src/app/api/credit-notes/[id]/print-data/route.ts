@@ -30,6 +30,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       address: data.tenant.address,
     },
     document: {
+      id: data.document.id,
+      type: data.document.type,
       number: data.document.number,
       createdAt: data.document.createdAt,
       subtotal: data.document.subtotal,
