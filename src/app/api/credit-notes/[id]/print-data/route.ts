@@ -36,6 +36,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       vatTotal: data.document.vatTotal,
       grandTotal: data.document.grandTotal,
       notes: data.document.notes,
+      reason: data.document.reason,
+      creditNoteOf: data.document.creditNoteOf ? { number: data.document.creditNoteOf.number } : null,
+      refund: data.document.refund
+        ? {
+            method: data.document.refund.method,
+            reference: data.document.refund.reference,
+            amount: data.document.refund.amount,
+          }
+        : null,
       customer: {
         name: data.document.customer.name,
         vatId: data.document.customer.vatId,

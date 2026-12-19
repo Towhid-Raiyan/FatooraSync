@@ -65,6 +65,11 @@ enum PaymentMethod {
   CREDIT
 }
 
+enum RefundMethod {
+  CASH
+  BANK_TRANSFER
+}
+
 model Tenant {
   id                        String        @id @default(uuid())
   legalName                 String
@@ -97,6 +102,7 @@ model Tenant {
   purchaseReceipts     PurchaseReceipt[]
   purchaseReceiptLines PurchaseReceiptLine[]
   numberLeases         NumberLease[]
+  refunds              Refund[]
 }
 
 model Settings {
@@ -121,8 +127,10 @@ model User {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
-  sessions       Session[]
-  stockMovements StockMovement[]
+  sessions         Session[]
+  stockMovements   StockMovement[]
+  createdDocuments Document[]    @relation("DocumentCreatedBy")
+  refunds          Refund[]      @relation("RefundCreatedBy")
 }
 
 // Reserved, not currently used: Task 4's auth is JWT-based (Auth.js rejects
@@ -214,6 +222,7 @@ model Document {
   vatTotal               Decimal      @db.Decimal(12, 2)
   grandTotal             Decimal      @db.Decimal(12, 2)
   notes                  String?
+  reason                 String?
   creditNoteOfDocumentId String?
   creditNoteOf           Document?    @relation("CreditNote", fields: [creditNoteOfDocumentId], references: [id])
   creditNotes            Document[]   @relation("CreditNote")
@@ -221,12 +230,19 @@ model Document {
   invoiceHash            String?
   previousInvoiceHash    String?
   qrCode                 String?
+  idempotencyKey         String?
+  createdByUserId        String?
+  createdByUser          User?        @relation("DocumentCreatedBy", fields: [createdByUserId], references: [id])
   createdAt              DateTime     @default(now())
 
   lines          DocumentLine[]
   stockMovements StockMovement[]
+  refund         Refund?
 
   @@unique([tenantId, type, number])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, creditNoteOfDocumentId])
+  @@index([tenantId, type, createdAt])
 }
 
 model DocumentLine {
@@ -245,6 +261,7 @@ model DocumentLine {
   lineSubtotal Decimal  @db.Decimal(12, 2)
   lineVat      Decimal  @db.Decimal(12, 2)
   lineTotal    Decimal  @db.Decimal(12, 2)
+  restock      Boolean  @default(true)
 
   creditedForLineId String?
   creditedForLine   DocumentLine?  @relation("CreditedLine", fields: [creditedForLineId], references: [id])
@@ -320,6 +337,26 @@ model PurchaseReceiptLine {
 
   @@index([purchaseReceiptId])
   @@index([tenantId])
+}
+
+// One refund per credit note, recorded as paid when the credit note is issued.
+// Tenant-scoped ledger; `amount` always equals the credit note's grandTotal in
+// v1. Reference is only stored for BANK_TRANSFER refunds.
+model Refund {
+  id              String       @id @default(uuid())
+  tenantId        String
+  tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  documentId      String       @unique
+  document        Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  amount          Decimal      @db.Decimal(12, 2)
+  method          RefundMethod
+  reference       String?
+  createdByUserId String
+  createdByUser   User         @relation("RefundCreatedBy", fields: [createdByUserId], references: [id])
+  createdAt       DateTime     @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, method])
 }
 
 // Append-only ledger: every change to a product's stock (sale, restock, or

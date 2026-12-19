@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth/config";
 import { withTenant } from "@/lib/db/tenant-context";
 import { ReceiptHistoryClient } from "@/components/receipts/receipt-history-client";
 import { PAGE_SIZE } from "@/lib/receipts/constants";
+import { getReceiptReturnStatuses } from "@/lib/receipts/creditable-lines";
 
 export default async function ReceiptHistoryPage() {
   const session = await auth();
@@ -26,6 +27,10 @@ export default async function ReceiptHistoryPage() {
     ])
   );
 
+  const returnStatuses = await getReceiptReturnStatuses(
+    tenantId,
+    documents.map((doc) => doc.id)
+  );
   const receipts = documents.map((doc) => ({
     id: doc.id,
     number: doc.number,
@@ -33,6 +38,7 @@ export default async function ReceiptHistoryPage() {
     customerVatId: doc.customer.vatId,
     createdAt: doc.createdAt.toISOString(),
     grandTotal: doc.grandTotal.toString(),
+    hasRemainingReturnable: returnStatuses.get(doc.id) ?? false,
   }));
 
   return <ReceiptHistoryClient initial={{ receipts, total, page: 1, pageSize: PAGE_SIZE }} />;

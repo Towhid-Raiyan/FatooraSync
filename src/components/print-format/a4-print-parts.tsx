@@ -22,6 +22,12 @@ export type A4Document = Omit<PrismaDocument, "subtotal" | "vatTotal" | "grandTo
   grandTotal: { toString(): string };
   customer: Customer;
   lines: A4PrintableLine[];
+  creditNoteOf?: { number: number; uuid?: string } | null;
+  refund?: {
+    amount?: { toString(): string };
+    method: "CASH" | "BANK_TRANSFER";
+    reference: string | null;
+  } | null;
 };
 
 export function A4BusinessHeader({
@@ -107,6 +113,38 @@ export function A4BilledTo({ customer }: { customer: Customer }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+export function A4ReturnDetails({ document }: { document: A4Document }) {
+  if (document.type !== "CREDIT_NOTE") return null;
+  if (!document.creditNoteOf && !document.reason && !document.refund) return null;
+  return (
+    <div className="mt-3 flex flex-col gap-1 border-y border-[#d8d4c8] py-2 text-[13px]">
+      {document.creditNoteOf && (
+        <div>
+          <span className="text-[11px] uppercase text-gray-500">Original Receipt / الفاتورة الأصلية: </span>
+          <span className="font-semibold">#{document.creditNoteOf.number}</span>
+        </div>
+      )}
+      {document.reason && (
+        <div dir="auto">
+          <span className="text-[11px] uppercase text-gray-500">Reason / سبب الإرجاع: </span>
+          <span>{document.reason}</span>
+        </div>
+      )}
+      {document.refund && (
+        <div>
+          <span className="text-[11px] uppercase text-gray-500">Refund / الاسترداد: </span>
+          <span className="font-semibold">
+            {document.refund.method === "CASH" ? "Cash / نقدًا" : "Bank Transfer / تحويل بنكي"}
+          </span>
+          {document.refund.reference && (
+            <span className="text-gray-600"> — {document.refund.reference}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

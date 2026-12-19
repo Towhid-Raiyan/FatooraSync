@@ -23,6 +23,12 @@ type ReceiptDocument = Omit<PrismaDocument, "subtotal" | "vatTotal" | "grandTota
   grandTotal: { toString(): string };
   customer: Customer;
   lines: PrintableLine[];
+  creditNoteOf?: { number: number; uuid?: string } | null;
+  refund?: {
+    amount?: { toString(): string };
+    method: "CASH" | "BANK_TRANSFER";
+    reference: string | null;
+  } | null;
 };
 
 export function ReceiptPrintThermal({
@@ -76,6 +82,27 @@ export function ReceiptPrintThermal({
         </div>
         {document.customer.vatId && <div>VAT ID: {document.customer.vatId}</div>}
       </div>
+
+      {document.type === "CREDIT_NOTE" &&
+        (document.creditNoteOf || document.reason || document.refund) && (
+          <div className="mb-3 space-y-0.5 border-b border-black pb-2 text-xs">
+            {document.creditNoteOf && (
+              <div>الفاتورة الأصلية / Original Receipt: #{document.creditNoteOf.number}</div>
+            )}
+            {document.reason && (
+              <div dir="auto">سبب الإرجاع / Reason: {document.reason}</div>
+            )}
+            {document.refund && (
+              <div>
+                طريقة الاسترداد / Refund:{" "}
+                {document.refund.method === "CASH" ? "نقدًا / Cash" : "تحويل بنكي / Bank Transfer"}
+                {document.refund.reference
+                  ? ` — ${document.refund.reference}`
+                  : ""}
+              </div>
+            )}
+          </div>
+        )}
 
       <table className="w-full text-xs">
         <thead>

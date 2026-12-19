@@ -10,6 +10,7 @@ import { withTenant } from "@/lib/db/tenant-context";
 import { PAGE_SIZE } from "@/lib/receipts/constants";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
 import { applyStockMovement } from "@/lib/inventory/apply-stock-movement";
+import { getReceiptReturnStatuses } from "@/lib/receipts/creditable-lines";
 
 class ReceiptError extends Error {
   status: number;
@@ -531,6 +532,10 @@ export async function GET(request: Request) {
     ])
   );
 
+  const returnStatuses = await getReceiptReturnStatuses(
+    tenantId,
+    documents.map((doc) => doc.id)
+  );
   const receipts = documents.map((doc) => ({
     id: doc.id,
     number: doc.number,
@@ -538,6 +543,7 @@ export async function GET(request: Request) {
     customerVatId: doc.customer.vatId,
     createdAt: doc.createdAt.toISOString(),
     grandTotal: doc.grandTotal.toString(),
+    hasRemainingReturnable: returnStatuses.get(doc.id) ?? false,
   }));
 
   return NextResponse.json({ receipts, total, page, pageSize: PAGE_SIZE });

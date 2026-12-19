@@ -110,6 +110,58 @@ export interface CreditNoteLineTotals extends LineTotals {
 // the credit note line can store a `discount` that actually reconciles with
 // `lineSubtotal` (unitPrice * quantity - discount = lineSubtotal), rather than
 // leaving the stored row internally inconsistent.
+export interface ReturnLineInput {
+  originalQuantity: number;
+  unitPrice: number;
+  discount: number; // original total line discount
+  vatRate: number;
+  originalLineSubtotal: number;
+  originalLineVat: number;
+  originalLineTotal: number;
+  creditedQuantity: number; // already credited across all prior credit notes
+  creditedDiscount: number;
+  creditedLineSubtotal: number;
+  creditedLineVat: number;
+  creditedLineTotal: number;
+  quantity: number; // requested now
+}
+
+export interface ReturnLineTotals extends LineTotals {
+  discount: number;
+}
+
+// Return-flow line calculation used by both the API and the client preview.
+// Final returns on a line use residual totals (original minus already-credited)
+// so every credit note line sums to exactly what the customer paid, with no
+// 1-halala drift across several partial returns. Earlier partial returns keep
+// the proportional discount scaling used by calculateCreditNoteLine().
+export function calculateReturnLine(input: ReturnLineInput): ReturnLineTotals {
+  const remaining = Math.max(0, round3(input.originalQuantity - input.creditedQuantity));
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0) {
+    throw new RangeError("Return quantity must be positive");
+  }
+  if (round3(input.quantity) > remaining) {
+    throw new RangeError("Return quantity exceeds remaining quantity");
+  }
+
+  if (round3(input.quantity) === remaining) {
+    return {
+      discount: Math.max(0, round2(input.discount - input.creditedDiscount)),
+      lineSubtotal: Math.max(0, round2(input.originalLineSubtotal - input.creditedLineSubtotal)),
+      lineVat: Math.max(0, round2(input.originalLineVat - input.creditedLineVat)),
+      lineTotal: Math.max(0, round2(input.originalLineTotal - input.creditedLineTotal)),
+    };
+  }
+
+  return calculateCreditNoteLine({
+    unitPrice: input.unitPrice,
+    vatRate: input.vatRate,
+    originalQuantity: input.originalQuantity,
+    originalDiscount: input.discount,
+    creditedQuantity: input.quantity,
+  });
+}
+
 export function calculateCreditNoteLine(input: CreditNoteLineInput): CreditNoteLineTotals {
   const scaledDiscount =
     input.originalQuantity > 0

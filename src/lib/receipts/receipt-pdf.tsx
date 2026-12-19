@@ -13,13 +13,20 @@ const THERMAL_WIDTH_PT = 80 * 2.83465;
 const THERMAL_BASE_HEIGHT_PT = 180; // header + meta (label may wrap) + hijri line + customer block + table header + totals + page padding
 const THERMAL_ROW_HEIGHT_PT = 13;
 const THERMAL_NOTES_HEIGHT_PT = 16;
+const THERMAL_RETURN_META_HEIGHT_PT = 32;
 const THERMAL_QR_HEIGHT_PT = 130;
 
-function estimateThermalPageHeight(lineCount: number, hasNotes: boolean, hasQr: boolean): number {
+function estimateThermalPageHeight(
+  lineCount: number,
+  hasNotes: boolean,
+  hasQr: boolean,
+  hasReturnMeta = false
+): number {
   return (
     THERMAL_BASE_HEIGHT_PT +
     lineCount * THERMAL_ROW_HEIGHT_PT +
     (hasNotes ? THERMAL_NOTES_HEIGHT_PT : 0) +
+    (hasReturnMeta ? THERMAL_RETURN_META_HEIGHT_PT : 0) +
     (hasQr ? THERMAL_QR_HEIGHT_PT : 0)
   );
 }
@@ -83,6 +90,15 @@ const styles = StyleSheet.create({
   totalsRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 2 },
   grandTotalRow: { flexDirection: "row", justifyContent: "space-between", fontSize: 11, fontWeight: "bold", marginTop: 4 },
   notes: { marginTop: 8, fontSize: 8 },
+  returnMeta: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "#000000",
+    paddingVertical: 4,
+    marginBottom: 8,
+    fontSize: 8,
+  },
+  returnMetaLine: { marginBottom: 1 },
   qr: { width: 100, height: 100, alignSelf: "center", marginTop: 12 },
 });
 
@@ -93,6 +109,12 @@ function money(value: { toString(): string }): string {
 type ReceiptDocument = PrismaDocument & {
   customer: Customer;
   lines: DocumentLine[];
+  creditNoteOf?: { number: number; uuid?: string } | null;
+  refund?: {
+    amount?: { toString(): string };
+    method: "CASH" | "BANK_TRANSFER";
+    reference: string | null;
+  } | null;
 };
 
 export interface ReceiptPdfProps {
@@ -103,7 +125,15 @@ export interface ReceiptPdfProps {
 
 export function ReceiptPdfDocument({ tenant, document, qrImageDataUrl }: ReceiptPdfProps) {
   const hasDiscount = document.lines.some((line) => Number(line.discount) > 0);
-  const pageHeight = estimateThermalPageHeight(document.lines.length, Boolean(document.notes), Boolean(qrImageDataUrl));
+  const hasReturnMeta =
+    document.type === "CREDIT_NOTE" &&
+    Boolean(document.creditNoteOf || document.reason || document.refund);
+  const pageHeight = estimateThermalPageHeight(
+    document.lines.length,
+    Boolean(document.notes),
+    Boolean(qrImageDataUrl),
+    hasReturnMeta
+  );
 
   return (
     <Document>
@@ -137,6 +167,26 @@ export function ReceiptPdfDocument({ tenant, document, qrImageDataUrl }: Receipt
           <Text>العميل / Customer: {document.customer.name}</Text>
           {document.customer.vatId && <Text>VAT ID: {document.customer.vatId}</Text>}
         </View>
+
+        {hasReturnMeta && (
+          <View style={styles.returnMeta}>
+            {document.creditNoteOf && (
+              <Text style={styles.returnMetaLine}>
+                الفاتورة الأصلية / Original Receipt: #{document.creditNoteOf.number}
+              </Text>
+            )}
+            {document.reason && (
+              <Text style={styles.returnMetaLine}>سبب الإرجاع / Reason: {document.reason}</Text>
+            )}
+            {document.refund && (
+              <Text style={styles.returnMetaLine}>
+                طريقة الاسترداد / Refund:{" "}
+                {document.refund.method === "CASH" ? "نقدًا / Cash" : "تحويل بنكي / Bank Transfer"}
+                {document.refund.reference ? ` — ${document.refund.reference}` : ""}
+              </Text>
+            )}
+          </View>
+        )}
 
         <View style={styles.table}>
           <View style={styles.tableHeaderRow}>

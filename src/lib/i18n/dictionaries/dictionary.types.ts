@@ -6,6 +6,7 @@ export interface Dictionary {
     products: string;
     customers: string;
     receiptHistory: string;
+    returns: string;
     quotationHistory: string;
     inventory: string;
     statistics: string;
@@ -218,6 +219,25 @@ export interface Dictionary {
     returnsOnReceipt: string;
     remainingRefundable: string;
     startReturn: string;
+    backToReceiptHistory: string;
+    ledger: {
+      title: string;
+      subtitle: string;
+      searchPlaceholder: string;
+      noReturnsYet: string;
+      noReturnsHint: string;
+      goToReceiptHistory: string;
+      noMatching: string;
+      creditNote: string;
+      date: string;
+      originalReceipt: string;
+      items: string;
+      refund: string;
+      amount: string;
+      issuedBy: string;
+      openPrint: string;
+      loadError: string;
+    };
     formTitle: (receiptNumber: number) => string;
     backToReceipt: string;
     item: string;
@@ -226,6 +246,7 @@ export interface Dictionary {
     sold: string;
     alreadyReturned: string;
     available: string;
+    unitPrice: string;
     returnQty: string;
     refundAmount: string;
     restock: string;

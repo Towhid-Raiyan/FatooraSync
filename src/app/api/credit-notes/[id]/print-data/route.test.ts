@@ -9,6 +9,7 @@ import { GET } from "./route";
 let tenantId: string;
 let userId: string;
 let creditNoteId: string;
+let receiptNumber: number;
 let mockSession: { user: { tenantId: string; id: string } } | null = null;
 
 vi.mock("@/lib/auth/config", () => ({
@@ -42,11 +43,18 @@ describe("GET /api/credit-notes/[id]/print-data", () => {
       })
     );
     const receipt = await receiptResponse.json();
+    receiptNumber = receipt.number;
 
     const creditNoteResponse = await createCreditNote(
       new Request("http://localhost/api/credit-notes", {
         method: "POST",
-        body: JSON.stringify({ originalDocumentId: receipt.id, lines: [{ originalLineId: receipt.lines[0].id, quantity: 2 }] }),
+        body: JSON.stringify({
+          originalDocumentId: receipt.id,
+          idempotencyKey: `print-data-${uniqueId}`,
+          lines: [{ originalLineId: receipt.lines[0].id, quantity: 2 }],
+          reason: "Damaged item",
+          refund: { method: "BANK_TRANSFER", reference: "TRX-77" },
+        }),
       })
     );
     const creditNote = await creditNoteResponse.json();
@@ -55,6 +63,7 @@ describe("GET /api/credit-notes/[id]/print-data", () => {
 
   afterAll(async () => {
     await prisma.stockMovement.deleteMany({ where: { tenantId } });
+    await prisma.refund.deleteMany({ where: { tenantId } });
     await prisma.documentLine.deleteMany({ where: { tenantId } });
     await prisma.document.deleteMany({ where: { tenantId } });
     await prisma.customer.deleteMany({ where: { tenantId } });
@@ -74,6 +83,11 @@ describe("GET /api/credit-notes/[id]/print-data", () => {
     const body = await response.json();
     expect(body.document.number).toBe(1);
     expect(body.document.lines).toHaveLength(1);
+    expect(body.document.reason).toBe("Damaged item");
+    expect(body.document.creditNoteOf).toEqual({ number: receiptNumber });
+    expect(body.document.refund.method).toBe("BANK_TRANSFER");
+    expect(body.document.refund.reference).toBe("TRX-77");
+    expect(Number(body.document.refund.amount)).toBe(Number(body.document.grandTotal));
   });
 
   it("404s when the id is a receipt, not a credit note", async () => {

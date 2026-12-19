@@ -66,6 +66,14 @@ export const a4PdfStyles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 1.4,
   },
+  returnMeta: {
+    marginTop: 10,
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "#d8d4c8",
+  },
+  returnMetaLine: { fontSize: 9, color: "#1a1a1a", marginBottom: 2 },
   // Absolutely positioned against the Page (react-pdf's standard footer
   // pattern), anchored a few points above the physical page edge -- see the
   // matching HTML A4Footer's comment for why this specific element is safe to
@@ -77,7 +85,40 @@ export function money(value: { toString(): string }): string {
   return Number(value.toString()).toFixed(2);
 }
 
-export type A4Document = PrismaDocument & { customer: Customer; lines: DocumentLine[] };
+export type A4Document = PrismaDocument & {
+  customer: Customer;
+  lines: DocumentLine[];
+  creditNoteOf?: { number: number; uuid?: string } | null;
+  refund?: {
+    amount?: { toString(): string };
+    method: "CASH" | "BANK_TRANSFER";
+    reference: string | null;
+  } | null;
+};
+
+export function A4ReturnDetails({ document }: { document: A4Document }) {
+  if (document.type !== "CREDIT_NOTE") return null;
+  if (!document.creditNoteOf && !document.reason && !document.refund) return null;
+  return (
+    <View style={a4PdfStyles.returnMeta}>
+      {document.creditNoteOf && (
+        <Text style={a4PdfStyles.returnMetaLine}>
+          Original Receipt / الفاتورة الأصلية: #{document.creditNoteOf.number}
+        </Text>
+      )}
+      {document.reason && (
+        <Text style={a4PdfStyles.returnMetaLine}>Reason / سبب الإرجاع: {document.reason}</Text>
+      )}
+      {document.refund && (
+        <Text style={a4PdfStyles.returnMetaLine}>
+          Refund / الاسترداد:{" "}
+          {document.refund.method === "CASH" ? "Cash / نقدًا" : "Bank Transfer / تحويل بنكي"}
+          {document.refund.reference ? ` — ${document.refund.reference}` : ""}
+        </Text>
+      )}
+    </View>
+  );
+}
 
 export function A4BusinessHeader({
   tenant,

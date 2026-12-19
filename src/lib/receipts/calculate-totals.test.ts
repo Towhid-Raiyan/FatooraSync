@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { round2, round3, calculateLine, calculateDocumentTotals, calculateLineFromTotal, calculateCreditNoteLine } from "./calculate-totals";
+import { round2, round3, calculateLine, calculateDocumentTotals, calculateLineFromTotal, calculateCreditNoteLine, calculateReturnLine } from "./calculate-totals";
 
 describe("round2", () => {
   it("rounds to 2 decimal places", () => {
@@ -173,5 +173,127 @@ describe("calculateCreditNoteLine", () => {
     // calculateLine({ unitPrice: 12, quantity: 2, vatRate: 15, discount: 0 }):
     // lineSubtotal = 24, lineVat = 3.6, lineTotal = 27.6
     expect(result).toEqual({ lineSubtotal: 24, lineVat: 3.6, lineTotal: 27.6, discount: 0 });
+  });
+});
+
+describe("calculateReturnLine", () => {
+  // 4 x 22.50 = 90.00, flat 10.00 line discount -> subtotal 80.00, VAT 12.00, total 92.00.
+  const original = {
+    originalQuantity: 4,
+    unitPrice: 22.5,
+    discount: 10,
+    vatRate: 15,
+    originalLineSubtotal: 80,
+    originalLineVat: 12,
+    originalLineTotal: 92,
+  };
+  const noPriorCredits = {
+    creditedQuantity: 0,
+    creditedDiscount: 0,
+    creditedLineSubtotal: 0,
+    creditedLineVat: 0,
+    creditedLineTotal: 0,
+  };
+
+  it("uses proportional scaling for a non-final partial return", () => {
+    const first = calculateReturnLine({ ...original, ...noPriorCredits, quantity: 1 });
+    // discount = round2(10 * 1/4) = 2.50; subtotal 22.50-2.50=20.00; vat 3.00; total 23.00
+    expect(first).toEqual({ discount: 2.5, lineSubtotal: 20, lineVat: 3, lineTotal: 23 });
+  });
+
+  it("uses residual totals for the final return so all credits equal the original exactly", () => {
+    const first = calculateReturnLine({ ...original, ...noPriorCredits, quantity: 1 });
+    const final = calculateReturnLine({
+      ...original,
+      creditedQuantity: 1,
+      creditedDiscount: first.discount,
+      creditedLineSubtotal: first.lineSubtotal,
+      creditedLineVat: first.lineVat,
+      creditedLineTotal: first.lineTotal,
+      quantity: 3,
+    });
+    expect(final).toEqual({ discount: 7.5, lineSubtotal: 60, lineVat: 9, lineTotal: 69 });
+    expect(round2(first.discount + final.discount)).toBe(10);
+    expect(round2(first.lineSubtotal + final.lineSubtotal)).toBe(80);
+    expect(round2(first.lineVat + final.lineVat)).toBe(12);
+    expect(round2(first.lineTotal + final.lineTotal)).toBe(92);
+  });
+
+  it("reconciles a full-line one-shot return to the original totals (including total-anchored lines)", () => {
+    const result = calculateReturnLine({
+      originalQuantity: 3,
+      unitPrice: 3.1,
+      discount: 0,
+      vatRate: 15,
+      originalLineSubtotal: 10.43,
+      originalLineVat: 1.57,
+      originalLineTotal: 12,
+      ...noPriorCredits,
+      quantity: 3,
+    });
+    expect(result).toEqual({ discount: 0, lineSubtotal: 10.43, lineVat: 1.57, lineTotal: 12 });
+  });
+
+  it("sums three partial returns to the original with no cent drift", () => {
+    let credited = { ...noPriorCredits };
+    let sumSubtotal = 0;
+    let sumVat = 0;
+    let sumTotal = 0;
+    for (const quantity of [1, 1, 2]) {
+      const line = calculateReturnLine({ ...original, ...credited, quantity });
+      sumSubtotal = round2(sumSubtotal + line.lineSubtotal);
+      sumVat = round2(sumVat + line.lineVat);
+      sumTotal = round2(sumTotal + line.lineTotal);
+      credited = {
+        creditedQuantity: round3(credited.creditedQuantity + quantity),
+        creditedDiscount: round2(credited.creditedDiscount + line.discount),
+        creditedLineSubtotal: round2(credited.creditedLineSubtotal + line.lineSubtotal),
+        creditedLineVat: round2(credited.creditedLineVat + line.lineVat),
+        creditedLineTotal: round2(credited.creditedLineTotal + line.lineTotal),
+      };
+    }
+    expect(sumSubtotal).toBe(80);
+    expect(sumVat).toBe(12);
+    expect(sumTotal).toBe(92);
+  });
+
+  it("handles fractional KG quantities", () => {
+    const base = {
+      originalQuantity: 2.5,
+      unitPrice: 24,
+      discount: 0,
+      vatRate: 15,
+      originalLineSubtotal: 60,
+      originalLineVat: 9,
+      originalLineTotal: 69,
+      ...noPriorCredits,
+    };
+    const half = calculateReturnLine({ ...base, quantity: 0.5 });
+    // 0.5 x 24 = 12.00, VAT 1.80, total 13.80
+    expect(half).toEqual({ discount: 0, lineSubtotal: 12, lineVat: 1.8, lineTotal: 13.8 });
+    const rest = calculateReturnLine({
+      ...base,
+      creditedQuantity: 0.5,
+      creditedDiscount: half.discount,
+      creditedLineSubtotal: half.lineSubtotal,
+      creditedLineVat: half.lineVat,
+      creditedLineTotal: half.lineTotal,
+      quantity: 2,
+    });
+    expect(rest).toEqual({ discount: 0, lineSubtotal: 48, lineVat: 7.2, lineTotal: 55.2 });
+  });
+
+  it("rejects non-positive and over-remaining quantities", () => {
+    expect(() => calculateReturnLine({ ...original, ...noPriorCredits, quantity: 0 })).toThrow(RangeError);
+    expect(() => calculateReturnLine({ ...original, ...noPriorCredits, quantity: -1 })).toThrow(RangeError);
+    expect(() => calculateReturnLine({ ...original, ...noPriorCredits, quantity: 4.001 })).toThrow(RangeError);
+    expect(() =>
+      calculateReturnLine({
+        ...original,
+        ...noPriorCredits,
+        creditedQuantity: 4,
+        quantity: 1,
+      })
+    ).toThrow(RangeError);
   });
 });

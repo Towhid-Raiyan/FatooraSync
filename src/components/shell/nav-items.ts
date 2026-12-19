@@ -13,6 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: "products", href: "/products" },
   { labelKey: "customers", href: "/customers" },
   { labelKey: "receiptHistory", href: "/receipts" },
+  { labelKey: "returns", href: "/returns" },
   { labelKey: "quotationHistory", href: "/quotations" },
   { labelKey: "inventory", href: "/inventory" },
   { labelKey: "statistics", href: "/statistics", ownerOnly: true },

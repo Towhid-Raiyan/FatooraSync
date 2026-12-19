@@ -52,12 +52,15 @@ describe("/api/receipts/[id]/print-data", () => {
     const response = await GET(new Request("http://localhost"), { params: Promise.resolve({ id: receiptId }) });
     expect(response.status).toBe(200);
     const body = await response.json();
+    expect(body.document.id).toBe(receiptId);
+    expect(body.document.type).toBe("SALES_RECEIPT");
     expect(body.document.number).toBe(1);
+    expect(body.hasRemainingCreditableLines).toBe(false);
     expect(Object.keys(body.tenant).sort()).toEqual(
       ["address", "crNumber", "legalName", "phone", "tradeNameAr", "tradeNameEn", "vatNumber"].sort()
     );
     expect(Object.keys(body.document).sort()).toEqual(
-      ["createdAt", "customer", "grandTotal", "notes", "number", "subtotal", "vatTotal", "lines"].sort()
+      ["createdAt", "customer", "grandTotal", "id", "notes", "number", "subtotal", "type", "vatTotal", "lines"].sort()
     );
     expect(Object.keys(body.document.customer).sort()).toEqual(
       ["address", "crNumber", "name", "phone", "vatId"].sort()

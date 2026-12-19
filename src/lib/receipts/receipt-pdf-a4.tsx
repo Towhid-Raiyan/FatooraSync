@@ -6,6 +6,7 @@ import {
   a4PdfStyles,
   A4BusinessHeader,
   A4BilledTo,
+  A4ReturnDetails,
   A4ItemsTable,
   A4TotalsRow,
   A4Footer,
@@ -43,6 +44,7 @@ export function ReceiptPdfA4Document({ tenant, document, qrImageDataUrl }: Recei
             />
             <View style={a4PdfStyles.hr} />
             {isFirstPage && <A4BilledTo customer={document.customer} />}
+            {isFirstPage && <A4ReturnDetails document={document} />}
             <A4ItemsTable lines={pageLines} startIndex={startIndex} hasDiscount={hasDiscount} />
             {isLastPage && (
               <>

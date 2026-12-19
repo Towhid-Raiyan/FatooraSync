@@ -22,6 +22,8 @@ interface PrintDataLine {
 }
 
 interface PrintDataDocument {
+  id?: string;
+  type?: string;
   number: number;
   createdAt: string;
   subtotal: string;
@@ -44,6 +46,7 @@ interface PrintData {
     address: string | null;
   };
   document: PrintDataDocument;
+  hasRemainingCreditableLines?: boolean;
   qrImageDataUrl: string | null;
 }
 
@@ -125,6 +128,7 @@ export function PrintModal({
                     document={documentForPrint as never}
                     qrImageDataUrl={data.qrImageDataUrl}
                     showPrintButton={false}
+                    hasRemainingCreditableLines={data.hasRemainingCreditableLines}
                   />
                 ) : (
                   <ReceiptPrintThermal
@@ -132,6 +136,7 @@ export function PrintModal({
                     document={documentForPrint as never}
                     qrImageDataUrl={data.qrImageDataUrl}
                     showPrintButton={false}
+                    hasRemainingCreditableLines={data.hasRemainingCreditableLines}
                   />
                 )
               ) : data.printFormat === "A4" ? (

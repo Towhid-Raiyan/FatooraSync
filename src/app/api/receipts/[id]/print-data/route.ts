@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth/config";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
 import { getDocumentPrintData } from "@/lib/receipts/get-print-data";
+import { getCreditableLines } from "@/lib/receipts/creditable-lines";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -17,6 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!data) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+  const creditable = await getCreditableLines(tenantId, id);
 
   // Only the fields the print modal's PrintData shape (print-modal.tsx) actually
   // uses cross the network boundary here -- `data` itself also carries the full
@@ -35,6 +37,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       address: data.tenant.address,
     },
     document: {
+      id: data.document.id,
+      type: data.document.type,
       number: data.document.number,
       createdAt: data.document.createdAt,
       subtotal: data.document.subtotal,
@@ -58,6 +62,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         lineTotal: line.lineTotal,
       })),
     },
+    hasRemainingCreditableLines: creditable?.hasRemainingCreditableLines ?? false,
     qrImageDataUrl: data.qrImageDataUrl,
   });
 }

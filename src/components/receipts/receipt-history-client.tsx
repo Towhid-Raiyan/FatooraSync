@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -17,6 +19,7 @@ interface ReceiptRow {
   customerVatId: string | null;
   createdAt: string;
   grandTotal: string;
+  hasRemainingReturnable: boolean;
 }
 
 interface ReceiptsResponse {
@@ -148,9 +151,27 @@ export function ReceiptHistoryClient({ initial }: { initial: ReceiptsResponse })
                         {Number(r.grandTotal).toFixed(2)} SAR
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="outline" size="sm" onClick={() => setPrintModalId(r.id)}>
-                          {dict.common.view}
-                        </Button>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <Button variant="outline" size="sm" onClick={() => setPrintModalId(r.id)}>
+                            {dict.common.view}
+                          </Button>
+                          {r.hasRemainingReturnable ? (
+                            <Button variant="outline" size="sm" asChild>
+                              <Link href={`/receipts/${r.id}/credit-note`}>
+                                {dict.returns.startReturn}
+                              </Link>
+                            </Button>
+                          ) : (
+                            <>
+                              <Button variant="outline" size="sm" disabled>
+                                {dict.returns.startReturn}
+                              </Button>
+                              <Badge variant="secondary" className="text-[10px] font-semibold">
+                                {dict.returns.fullyReturned}
+                              </Badge>
+                            </>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -170,9 +191,34 @@ export function ReceiptHistoryClient({ initial }: { initial: ReceiptsResponse })
                       <span className="font-semibold text-heading">{Number(r.grandTotal).toFixed(2)} SAR</span>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => setPrintModalId(r.id)}>
-                    {dict.common.view}
-                  </Button>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => setPrintModalId(r.id)}
+                      >
+                        {dict.common.view}
+                      </Button>
+                      {r.hasRemainingReturnable ? (
+                        <Button variant="outline" size="sm" className="shrink-0" asChild>
+                          <Link href={`/receipts/${r.id}/credit-note`}>
+                            {dict.returns.startReturn}
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button variant="outline" size="sm" className="shrink-0" disabled>
+                          {dict.returns.startReturn}
+                        </Button>
+                      )}
+                    </div>
+                    {!r.hasRemainingReturnable && (
+                      <Badge variant="secondary" className="text-[10px] font-semibold">
+                        {dict.returns.fullyReturned}
+                      </Badge>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

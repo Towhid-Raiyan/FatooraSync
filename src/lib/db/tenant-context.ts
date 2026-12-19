@@ -9,6 +9,7 @@ const TENANT_SCOPED_MODELS = new Set([
   "User",
   "Supplier",
   "StockMovement",
+  "Refund",
   "PurchaseReceipt",
   "PurchaseReceiptLine",
 ]);

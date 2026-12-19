@@ -4,6 +4,7 @@ import { paginateA4Items } from "@/lib/print-format/paginate-a4-items";
 import {
   A4BusinessHeader,
   A4BilledTo,
+  A4ReturnDetails,
   A4ItemsTable,
   A4TotalsRow,
   A4Note,
@@ -59,6 +60,7 @@ export function ReceiptPrintA4({
             />
             <hr className="my-3 border-[#d8d4c8]" />
             {isFirstPage && <A4BilledTo customer={document.customer} />}
+            {isFirstPage && <A4ReturnDetails document={document} />}
             <A4ItemsTable lines={pageLines} startIndex={startIndex} hasDiscount={hasDiscount} />
             {isLastPage && (
               <>

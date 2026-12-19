@@ -13,11 +13,5 @@ export default async function CreditNotePage({ params }: { params: Promise<{ id:
     notFound();
   }
 
-  return (
-    <CreditNoteForm
-      originalDocumentId={creditable.documentId}
-      documentNumber={creditable.documentNumber}
-      lines={creditable.lines}
-    />
-  );
+  return <CreditNoteForm creditable={creditable} />;
 }

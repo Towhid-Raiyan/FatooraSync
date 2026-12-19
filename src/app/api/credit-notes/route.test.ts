@@ -3,19 +3,26 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { withTenant } from "@/lib/db/tenant-context";
 import { POST as createReceipt } from "@/app/api/receipts/route";
-import { POST } from "./route";
+import { POST, GET } from "./route";
 
 let tenantId: string;
 let userId: string;
 let productId: string;
+let keySeq = 0;
 let mockSession: { user: { tenantId: string; id: string } } | null = null;
 
 vi.mock("@/lib/auth/config", () => ({
   auth: async () => mockSession,
 }));
 
-function postRequest(body: unknown) {
-  return new Request("http://localhost/api/credit-notes", { method: "POST", body: JSON.stringify(body) });
+function postRequest(body: Record<string, unknown>) {
+  const payload = {
+    idempotencyKey: `test-idem-${++keySeq}`,
+    reason: "Damaged item",
+    refund: { method: "CASH" },
+    ...body,
+  };
+  return new Request("http://localhost/api/credit-notes", { method: "POST", body: JSON.stringify(payload) });
 }
 
 async function seedReceipt(quantities: number[]) {
@@ -55,6 +62,7 @@ describe("POST /api/credit-notes", () => {
 
   afterAll(async () => {
     await prisma.stockMovement.deleteMany({ where: { tenantId } });
+    await prisma.refund.deleteMany({ where: { tenantId } });
     await prisma.documentLine.deleteMany({ where: { tenantId } });
     await prisma.document.deleteMany({ where: { tenantId } });
     await prisma.customer.deleteMany({ where: { tenantId } });
@@ -269,5 +277,208 @@ describe("POST /api/credit-notes", () => {
     const receipt = await seedReceipt([2]);
     const response = await POST(postRequest({ originalDocumentId: receipt.id, lines: [] }));
     expect(response.status).toBe(400);
+  });
+
+  it("validates reason, refund method and idempotencyKey", { timeout: 20000 }, async () => {
+    const receipt = await seedReceipt([2]);
+    const line = { originalLineId: receipt.lines[0].id, quantity: 1 };
+
+    const noReason = await POST(
+      postRequest({ originalDocumentId: receipt.id, lines: [line], reason: "   " })
+    );
+    expect(noReason.status).toBe(400);
+
+    const badMethod = await POST(
+      postRequest({ originalDocumentId: receipt.id, lines: [line], refund: { method: "CARD" } })
+    );
+    expect(badMethod.status).toBe(400);
+
+    const noRefund = await POST(
+      postRequest({ originalDocumentId: receipt.id, lines: [line], refund: undefined })
+    );
+    expect(noRefund.status).toBe(400);
+
+    const noKey = await POST(
+      postRequest({ originalDocumentId: receipt.id, lines: [line], idempotencyKey: "   " })
+    );
+    expect(noKey.status).toBe(400);
+
+    const duplicateLine = await POST(
+      postRequest({ originalDocumentId: receipt.id, lines: [line, line] })
+    );
+    expect(duplicateLine.status).toBe(400);
+  });
+
+  it("records the refund, reason, audit user and per-line restock choice", { timeout: 20000 }, async () => {
+    const receipt = await seedReceipt([2, 1]);
+    const productBefore = await withTenant(tenantId, (tx) =>
+      tx.product.findUniqueOrThrow({ where: { id: productId } })
+    );
+
+    const response = await POST(
+      postRequest({
+        originalDocumentId: receipt.id,
+        lines: [
+          { originalLineId: receipt.lines[0].id, quantity: 1, restock: false },
+          { originalLineId: receipt.lines[1].id, quantity: 1, restock: true },
+        ],
+        reason: "  Damaged item  ",
+        notes: "  Box was crushed  ",
+        refund: { method: "BANK_TRANSFER", reference: "  TRX-88213  " },
+      })
+    );
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.reason).toBe("Damaged item");
+    expect(body.notes).toBe("Box was crushed");
+    expect(body.createdByUserId).toBe(userId);
+    expect(body.idempotencyKey).toBeTruthy();
+    expect(body.refund.method).toBe("BANK_TRANSFER");
+    expect(body.refund.reference).toBe("TRX-88213");
+    expect(Number(body.refund.amount)).toBe(Number(body.grandTotal));
+
+    const stored = await withTenant(tenantId, (tx) =>
+      tx.document.findUniqueOrThrow({ where: { id: body.id }, include: { lines: true, refund: true } })
+    );
+    const restockedLine = stored.lines.find((line) => line.creditedForLineId === receipt.lines[0].id);
+    const keptLine = stored.lines.find((line) => line.creditedForLineId === receipt.lines[1].id);
+    expect(restockedLine?.restock).toBe(false);
+    expect(keptLine?.restock).toBe(true);
+    expect(stored.refund?.createdByUserId).toBe(userId);
+
+    // Only the line with restock=true returns stock; the damaged line is still
+    // refunded but writes no RETURN movement.
+    const productAfter = await withTenant(tenantId, (tx) =>
+      tx.product.findUniqueOrThrow({ where: { id: productId } })
+    );
+    expect(Number(productAfter.quantity)).toBe(Number(productBefore.quantity) + 1);
+    const movements = await withTenant(tenantId, (tx) =>
+      tx.stockMovement.findMany({ where: { documentId: body.id, type: "RETURN" } })
+    );
+    expect(movements).toHaveLength(1);
+    expect(Number(movements[0].quantityDelta)).toBe(1);
+  });
+
+  it("drops a bank reference for cash refunds", { timeout: 20000 }, async () => {
+    const receipt = await seedReceipt([1]);
+    const response = await POST(
+      postRequest({
+        originalDocumentId: receipt.id,
+        lines: [{ originalLineId: receipt.lines[0].id, quantity: 1 }],
+        refund: { method: "CASH", reference: "SHOULD-NOT-BE-SAVED" },
+      })
+    );
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.refund.method).toBe("CASH");
+    expect(body.refund.reference).toBeNull();
+  });
+
+  it("replays an identical idempotent request without issuing a second return", { timeout: 20000 }, async () => {
+    const receipt = await seedReceipt([2]);
+    const payload = {
+      originalDocumentId: receipt.id,
+      idempotencyKey: `replay-key-${Date.now()}`,
+      lines: [{ originalLineId: receipt.lines[0].id, quantity: 1, restock: true }],
+      reason: "Wrong item",
+      notes: "Customer brought it back",
+      refund: { method: "BANK_TRANSFER", reference: "TRX-100" },
+    };
+    const first = await POST(postRequest(payload));
+    expect(first.status).toBe(201);
+    const created = await first.json();
+
+    const tenantBefore = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const stockBefore = await withTenant(tenantId, (tx) =>
+      tx.product.findUniqueOrThrow({ where: { id: productId } })
+    );
+    const movementsBefore = await withTenant(tenantId, (tx) =>
+      tx.stockMovement.count({ where: { documentId: created.id } })
+    );
+
+    const replay = await POST(postRequest(payload));
+    expect(replay.status).toBe(200);
+    const replayed = await replay.json();
+    expect(replayed.id).toBe(created.id);
+
+    const tenantAfter = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    expect(tenantAfter.nextCreditNoteNumber).toBe(tenantBefore.nextCreditNoteNumber);
+    expect(tenantAfter.lastInvoiceHash).toBe(tenantBefore.lastInvoiceHash);
+    const stockAfter = await withTenant(tenantId, (tx) =>
+      tx.product.findUniqueOrThrow({ where: { id: productId } })
+    );
+    expect(Number(stockAfter.quantity)).toBe(Number(stockBefore.quantity));
+    expect(
+      await withTenant(tenantId, (tx) => tx.stockMovement.count({ where: { documentId: created.id } }))
+    ).toBe(movementsBefore);
+    expect(
+      await withTenant(tenantId, (tx) => tx.refund.count({ where: { documentId: created.id } }))
+    ).toBe(1);
+
+    const conflict = await POST(
+      postRequest({
+        ...payload,
+        lines: [{ originalLineId: receipt.lines[0].id, quantity: 1, restock: false }],
+      })
+    );
+    expect(conflict.status).toBe(409);
+  });
+
+  it("final partial return reconciles to the original line total with no drift", { timeout: 20000 }, async () => {
+    const response = await createReceipt(
+      new Request("http://localhost/api/receipts", {
+        method: "POST",
+        body: JSON.stringify({
+          customer: { name: "", vatId: "" },
+          lines: [{ productId, quantity: "4", unitPrice: "22.50", discount: "10.00" }],
+        }),
+      })
+    );
+    const receipt = await response.json();
+    const lineId = receipt.lines[0].id;
+
+    const firstRes = await POST(
+      postRequest({ originalDocumentId: receipt.id, lines: [{ originalLineId: lineId, quantity: 1 }] })
+    );
+    expect(firstRes.status).toBe(201);
+    const firstBody = await firstRes.json();
+
+    const finalRes = await POST(
+      postRequest({ originalDocumentId: receipt.id, lines: [{ originalLineId: lineId, quantity: 3 }] })
+    );
+    expect(finalRes.status).toBe(201);
+    const finalBody = await finalRes.json();
+
+    expect(Number(firstBody.lines[0].lineTotal)).toBe(23);
+    expect(Number(finalBody.lines[0].lineTotal)).toBe(69);
+    expect(
+      Math.round((Number(firstBody.grandTotal) + Number(finalBody.grandTotal)) * 100) / 100
+    ).toBe(Number(receipt.grandTotal));
+  });
+
+  it("lists issued returns newest-first with original receipt, refund and issuer", { timeout: 20000 }, async () => {
+    const receipt = await seedReceipt([1]);
+    const createdRes = await POST(
+      postRequest({
+        originalDocumentId: receipt.id,
+        lines: [{ originalLineId: receipt.lines[0].id, quantity: 1 }],
+        reason: "Price correction",
+        refund: { method: "CASH" },
+      })
+    );
+    expect(createdRes.status).toBe(201);
+    const created = await createdRes.json();
+
+    const listResponse = await GET(
+      new Request(`http://localhost/api/credit-notes?page=1&search=${receipt.number}`)
+    );
+    expect(listResponse.status).toBe(200);
+    const list = await listResponse.json();
+    const found = list.returns.find((row: { id: string }) => row.id === created.id);
+    expect(found).toBeTruthy();
+    expect(found.originalReceipt.number).toBe(receipt.number);
+    expect(found.refund.method).toBe("CASH");
+    expect(found.reason).toBe("Price correction");
+    expect(found.issuedByEmail).toContain("@example.com");
   });
 });
