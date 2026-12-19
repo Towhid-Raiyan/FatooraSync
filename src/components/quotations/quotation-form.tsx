@@ -9,6 +9,7 @@ import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { PrintModal } from "@/components/documents/print-modal";
 import type { SerializedProduct } from "@/components/products/products-client";
 import { round3, calculateLine, calculateLineFromTotal, calculateDocumentTotals } from "@/lib/receipts/calculate-totals";
+import { normalizeMobile } from "@/lib/customers/contact";
 import { issueNumber } from "@/lib/offline/lease-store";
 import { enqueuePending } from "@/lib/offline/outbox";
 import { buildOfflinePrintData, type OfflineResolvedLine } from "@/lib/offline/print-data";
@@ -209,19 +210,19 @@ export function QuotationForm({ initialCustomers, initialProducts, defaultVatRat
         }
 
         const trimmedName = customerDraft.name.trim();
-        const trimmedVatId = customerDraft.vatId.trim();
-        if (trimmedName && trimmedVatId) {
+        const trimmedPhone = normalizeMobile(customerDraft.phone);
+        if (trimmedName && trimmedPhone) {
           setCustomers((prev) => {
-            if (prev.some((c) => c.vatId === trimmedVatId)) return prev;
+            if (prev.some((c) => c.id === body.customerId)) return prev;
             return [
               ...prev,
               {
                 id: body.customerId,
                 tenantId: "",
                 name: trimmedName,
-                vatId: trimmedVatId,
+                vatId: customerDraft.vatId.trim() || null,
                 crNumber: customerDraft.crNumber.trim() || null,
-                phone: customerDraft.phone.trim() || null,
+                phone: trimmedPhone,
                 address: customerDraft.address.trim() || null,
                 isWalkIn: false,
                 isActive: true,

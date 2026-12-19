@@ -132,6 +132,9 @@ export const ar: Dictionary = {
       crNumber: "رقم السجل التجاري",
       phone: "الهاتف",
       address: "العنوان",
+      mobileExistingHint: (name) => `عميل موجود: ${name}`,
+      mobileNewHint: "رقم جوال جديد — سيتم حفظ هذا العميل.",
+      mobileRequiredHint: "أضف رقم الجوال لحفظ هذا العميل؛ وإلا فسيُعامل كعميل عابر.",
     },
     itemsSection: {
       title: "الأصناف",

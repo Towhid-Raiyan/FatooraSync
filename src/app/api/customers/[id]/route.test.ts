@@ -133,13 +133,21 @@ describe("/api/customers/[id]", () => {
     }
   });
 
-  it("returns 409 when updating vatId to one already used in the same tenant", async () => {
-    const response = await PATCH(patchRequest({ vatId: "300000000000088" }), {
+  it("returns 409 when updating phone to a mobile already used in the same tenant, ignoring formatting", async () => {
+    const response = await PATCH(patchRequest({ phone: "051 111 1111" }), {
       params: Promise.resolve({ id: customerWithoutVatId }),
     });
     expect(response.status).toBe(409);
     const body = await response.json();
-    expect(body.error).toBe("This VAT ID is already used by another customer");
+    expect(body.error).toBe("This mobile number is already used by another customer");
+  });
+
+  it("allows updating vatId to one already used by another customer in the same tenant", async () => {
+    const response = await PATCH(patchRequest({ vatId: "300000000000088" }), {
+      params: Promise.resolve({ id: customerWithoutVatId }),
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).vatId).toBe("300000000000088");
   });
 
   it("PATCH returns 403 for a Cashier when the Owner has turned off cashierCanManageCatalog", async () => {

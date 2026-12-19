@@ -130,6 +130,9 @@ export interface Dictionary {
       crNumber: string;
       phone: string;
       address: string;
+      mobileExistingHint: (name: string) => string;
+      mobileNewHint: string;
+      mobileRequiredHint: string;
     };
     itemsSection: {
       title: string;

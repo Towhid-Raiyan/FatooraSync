@@ -33,16 +33,17 @@ describe("/api/customers", () => {
     await prisma.$disconnect();
   });
 
-  it("POST creates a customer with valid data", async () => {
+  it("POST creates a customer with valid data and stores a normalized mobile", async () => {
     const request = new Request("http://localhost/api/customers", {
       method: "POST",
-      body: JSON.stringify({ name: "Acme Trading", vatId: "300000000000037", phone: "0555555555" }),
+      body: JSON.stringify({ name: "Acme Trading", vatId: "300000000000037", phone: "055 555-5555" }),
     });
     const response = await POST(request);
     expect(response.status).toBe(201);
     const body = await response.json();
     expect(body.name).toBe("Acme Trading");
     expect(body.vatId).toBe("300000000000037");
+    expect(body.phone).toBe("0555555555");
   });
 
   it("GET returns only this tenant's customers, never another tenant's", async () => {
@@ -62,21 +63,23 @@ describe("/api/customers", () => {
     expect(response.status).toBe(400);
   });
 
-  it("POST returns 409 for a VAT ID already used within the same tenant", async () => {
+  it("POST returns 409 for a mobile number already used within the same tenant, ignoring formatting", async () => {
     const request = new Request("http://localhost/api/customers", {
       method: "POST",
-      body: JSON.stringify({ name: "Duplicate Vat Co", vatId: "300000000000037" }),
+      body: JSON.stringify({ name: "Duplicate Mobile Co", phone: "055-555 5555" }),
     });
     const response = await POST(request);
     expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.error).toBe("This mobile number is already used by another customer");
   });
 
-  it("POST allows the same VAT ID across two different tenants", async () => {
+  it("POST allows the same mobile number across two different tenants", async () => {
     mockSession = { user: { tenantId: otherTenantId, role: "OWNER" } };
     try {
       const request = new Request("http://localhost/api/customers", {
         method: "POST",
-        body: JSON.stringify({ name: "Cross Tenant Same Vat", vatId: "300000000000037" }),
+        body: JSON.stringify({ name: "Cross Tenant Same Mobile", phone: "0555555555" }),
       });
       const response = await POST(request);
       expect(response.status).toBe(201);
@@ -85,7 +88,19 @@ describe("/api/customers", () => {
     }
   });
 
-  it("POST allows multiple customers with no VAT ID", async () => {
+  it("POST allows the same VAT ID for two customers with different mobiles", async () => {
+    const request = new Request("http://localhost/api/customers", {
+      method: "POST",
+      body: JSON.stringify({ name: "Shared Vat Co", vatId: "300000000000037", phone: "0555555556" }),
+    });
+    const response = await POST(request);
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.vatId).toBe("300000000000037");
+    expect(body.phone).toBe("0555555556");
+  });
+
+  it("POST allows multiple customers with no mobile number", async () => {
     const first = await POST(
       new Request("http://localhost/api/customers", { method: "POST", body: JSON.stringify({ name: "No Vat One" }) })
     );

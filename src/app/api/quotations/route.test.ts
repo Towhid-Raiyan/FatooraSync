@@ -103,18 +103,58 @@ describe("/api/quotations", () => {
     expect(customer?.isWalkIn).toBe(true);
   });
 
-  it("creates a new customer when name and VAT ID are both provided", { timeout: 30000 }, async () => {
+  it("creates a new customer when name and mobile are provided, even without a VAT ID", { timeout: 30000 }, async () => {
     const response = await POST(
       postRequest({
-        customer: { name: "Acme Trading", vatId: "300000000000709" },
+        customer: { name: "Acme Trading", phone: "050 000-0709" },
         lines: [{ productId, quantity: "1" }],
       })
     );
     expect(response.status).toBe(201);
+    const body = await response.json();
     const customer = await withTenant(tenantId, (tx) =>
-      tx.customer.findFirst({ where: { vatId: "300000000000709" } })
+      tx.customer.findUnique({ where: { id: body.customerId } })
     );
     expect(customer?.name).toBe("Acme Trading");
+    expect(customer?.vatId).toBeNull();
+    expect(customer?.phone).toBe("0500000709");
+  });
+
+  it("reuses an existing customer matched by mobile instead of creating a duplicate", { timeout: 30000 }, async () => {
+    const first = await POST(
+      postRequest({
+        customer: { name: "Quoted Co", phone: "0500000710" },
+        lines: [{ productId, quantity: "1" }],
+      })
+    );
+    const firstBody = await first.json();
+    const second = await POST(
+      postRequest({
+        customer: { name: "Quoted Co Typo", phone: "050 000-0710" },
+        lines: [{ productId, quantity: "1" }],
+      })
+    );
+    const secondBody = await second.json();
+    expect(secondBody.customerId).toBe(firstBody.customerId);
+  });
+
+  it("falls back to the walk-in customer when a name is given without a mobile", { timeout: 30000 }, async () => {
+    const response = await POST(
+      postRequest({
+        customer: { name: "No Mobile Quote", vatId: "300000000000727" },
+        lines: [{ productId, quantity: "1" }],
+      })
+    );
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    const customer = await withTenant(tenantId, (tx) =>
+      tx.customer.findUnique({ where: { id: body.customerId } })
+    );
+    expect(customer?.isWalkIn).toBe(true);
+    const byVat = await withTenant(tenantId, (tx) =>
+      tx.customer.findFirst({ where: { vatId: "300000000000727" } })
+    );
+    expect(byVat).toBeNull();
   });
 
   it("uses the product's own VAT override instead of the tenant default", { timeout: 30000 }, async () => {
@@ -389,7 +429,10 @@ describe("/api/quotations", () => {
       for (let i = 0; i < 12; i++) {
         const response = await POST(
           postRequest({
-            customer: i === 0 ? { name: "Fresh Customer", vatId: historyCustomerVatId } : { name: "", vatId: "" },
+            customer:
+              i === 0
+                ? { name: "Fresh Customer", vatId: historyCustomerVatId, phone: "0500000922" }
+                : { name: "", vatId: "" },
             lines: [{ productId: product.id, quantity: "1" }],
           })
         );

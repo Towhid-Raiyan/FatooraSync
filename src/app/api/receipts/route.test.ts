@@ -131,6 +131,21 @@ describe("/api/receipts", () => {
     expect(byVatId).toBeNull();
   });
 
+  it("falls back to the walk-in customer when only a mobile number is provided", { timeout: 30000 }, async () => {
+    const response = await POST(
+      postRequest({ customer: { name: "", phone: "0500000003" }, lines: [{ productId, quantity: "1" }] })
+    );
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    const customer = await withTenant(tenantId, (tx) => tx.customer.findUnique({ where: { id: body.customerId } }));
+    expect(customer?.isWalkIn).toBe(true);
+
+    const byPhone = await withTenant(tenantId, (tx) =>
+      tx.customer.findFirst({ where: { phone: "0500000003" } })
+    );
+    expect(byPhone).toBeNull();
+  });
+
   it("uses the product's own VAT override instead of the tenant default", { timeout: 30000 }, async () => {
     const response = await POST(
       postRequest({ customer: { name: "", vatId: "" }, lines: [{ productId: productWithVatOverrideId, quantity: "1" }] })
@@ -306,10 +321,10 @@ describe("/api/receipts", () => {
     expect(secondBody.previousInvoiceHash).toBe(firstBody.invoiceHash);
   });
 
-  it("creates a new customer when both name and VAT ID are provided", { timeout: 30000 }, async () => {
+  it("creates a new customer when name and mobile are provided, even without a VAT ID", { timeout: 30000 }, async () => {
     const response = await POST(
       postRequest({
-        customer: { name: "Fresh Customer", vatId: "300000000000200", phone: "0500000000" },
+        customer: { name: "Fresh Customer", phone: "050 000-0000" },
         lines: [{ productId, quantity: "1" }],
       })
     );
@@ -317,22 +332,23 @@ describe("/api/receipts", () => {
     const body = await response.json();
     const customer = await withTenant(tenantId, (tx) => tx.customer.findUnique({ where: { id: body.customerId } }));
     expect(customer?.name).toBe("Fresh Customer");
-    expect(customer?.vatId).toBe("300000000000200");
+    expect(customer?.vatId).toBeNull();
+    expect(customer?.phone).toBe("0500000000");
   });
 
-  it("reuses an existing customer matched by VAT ID instead of creating a duplicate", { timeout: 30000 }, async () => {
+  it("reuses an existing customer matched by mobile instead of creating a duplicate", { timeout: 30000 }, async () => {
     const first = await POST(
       postRequest({
-        customer: { name: "Reused Co", vatId: "300000000000217" },
+        customer: { name: "Reused Co", vatId: "300000000000217", phone: "0500000217" },
         lines: [{ productId, quantity: "1" }],
       })
     );
     const firstBody = await first.json();
 
-    // Typed with a different name but the same VAT ID -- the stored record should win.
+    // Typed with a different name and formatting but the same mobile -- the stored record should win.
     const second = await POST(
       postRequest({
-        customer: { name: "Typo'd Name", vatId: "300000000000217" },
+        customer: { name: "Typo'd Name", phone: "050 000-0217" },
         lines: [{ productId, quantity: "1" }],
       })
     );
@@ -345,16 +361,16 @@ describe("/api/receipts", () => {
     expect(customer?.name).toBe("Reused Co");
   });
 
-  it("never matches a customer with the same VAT ID under a different tenant", { timeout: 30000 }, async () => {
+  it("never matches a customer with the same mobile under a different tenant", { timeout: 30000 }, async () => {
     await withTenant(otherTenantId, (tx) =>
       tx.customer.create({
-        data: { name: "Other Tenant's Customer", vatId: "300000000000224" } as Prisma.CustomerUncheckedCreateInput,
+        data: { name: "Other Tenant's Customer", phone: "0500000224" } as Prisma.CustomerUncheckedCreateInput,
       })
     );
 
     const response = await POST(
       postRequest({
-        customer: { name: "Same VAT, This Tenant", vatId: "300000000000224" },
+        customer: { name: "Same Mobile, This Tenant", phone: "0500000224" },
         lines: [{ productId, quantity: "1" }],
       })
     );
@@ -362,15 +378,15 @@ describe("/api/receipts", () => {
     const body = await response.json();
     const customer = await withTenant(tenantId, (tx) => tx.customer.findUnique({ where: { id: body.customerId } }));
     expect(customer?.tenantId).toBe(tenantId);
-    expect(customer?.name).toBe("Same VAT, This Tenant");
+    expect(customer?.name).toBe("Same Mobile, This Tenant");
   });
 
-  it("reactivates a deactivated customer matched by VAT ID instead of failing on the unique constraint", { timeout: 30000 }, async () => {
+  it("reactivates a deactivated customer matched by mobile instead of failing on the unique constraint", { timeout: 30000 }, async () => {
     const deactivated = await withTenant(tenantId, (tx) =>
       tx.customer.create({
         data: {
           name: "Deactivated Co",
-          vatId: "300000000000231",
+          phone: "0500000231",
           isActive: false,
         } as Prisma.CustomerUncheckedCreateInput,
       })
@@ -378,7 +394,7 @@ describe("/api/receipts", () => {
 
     const response = await POST(
       postRequest({
-        customer: { name: "Deactivated Co", vatId: "300000000000231" },
+        customer: { name: "Deactivated Co", phone: "050 000-0231" },
         lines: [{ productId, quantity: "1" }],
       })
     );
@@ -388,6 +404,26 @@ describe("/api/receipts", () => {
 
     const reactivated = await withTenant(tenantId, (tx) => tx.customer.findUnique({ where: { id: deactivated.id } }));
     expect(reactivated?.isActive).toBe(true);
+  });
+
+  it("does not treat VAT ID as a uniqueness key: two mobiles can share a VAT ID", { timeout: 30000 }, async () => {
+    const first = await POST(
+      postRequest({
+        customer: { name: "VAT Shared One", vatId: "300000000000260", phone: "0500000261" },
+        lines: [{ productId, quantity: "1" }],
+      })
+    );
+    const second = await POST(
+      postRequest({
+        customer: { name: "VAT Shared Two", vatId: "300000000000260", phone: "0500000262" },
+        lines: [{ productId, quantity: "1" }],
+      })
+    );
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    const firstBody = await first.json();
+    const secondBody = await second.json();
+    expect(secondBody.customerId).not.toBe(firstBody.customerId);
   });
 
   it("lazily creates the walk-in customer for a tenant that doesn't have one yet, rather than failing the save", { timeout: 30000 }, async () => {
@@ -690,7 +726,7 @@ describe("/api/receipts", () => {
       );
       await withTenant(historyTenantId, (tx) =>
         tx.customer.create({
-          data: { name: "History Customer", vatId: "300000000000457" } as Prisma.CustomerUncheckedCreateInput,
+          data: { name: "History Customer", vatId: "300000000000457", phone: "0500000457" } as Prisma.CustomerUncheckedCreateInput,
         })
       );
       const product = await withTenant(historyTenantId, (tx) =>
@@ -710,7 +746,7 @@ describe("/api/receipts", () => {
       for (let i = 0; i < 15; i++) {
         const res = await POST(
           postRequest({
-            customer: { name: "History Customer", vatId: "300000000000457" },
+            customer: { name: "History Customer", vatId: "300000000000457", phone: "0500000457" },
             lines: [{ productId: historyProductId, quantity: "1" }],
           })
         );

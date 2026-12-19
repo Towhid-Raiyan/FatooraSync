@@ -5,6 +5,9 @@ import { withTenant } from "@/lib/db/tenant-context";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
 import { assertCanManageCatalog } from "@/lib/rbac/require-catalog-access";
 import { isForeignKeyViolation } from "@/lib/db/foreign-key-violation";
+import { normalizeMobile } from "@/lib/customers/contact";
+
+const MOBILE_IN_USE_ERROR = "This mobile number is already used by another customer";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -37,19 +40,30 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
   if (body.vatId !== undefined) data.vatId = body.vatId || null;
   if (body.crNumber !== undefined) data.crNumber = body.crNumber || null;
-  if (body.phone !== undefined) data.phone = body.phone || null;
   if (body.address !== undefined) data.address = body.address || null;
   if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+  if (body.phone !== undefined) {
+    const phone = typeof body.phone === "string" ? normalizeMobile(body.phone) : "";
+    if (phone) {
+      const sameTenant = await withTenant(tenantId, (tx) =>
+        tx.customer.findMany({
+          where: { id: { not: id }, phone: { not: null } },
+          select: { phone: true },
+        })
+      );
+      if (sameTenant.some((c) => normalizeMobile(c.phone) === phone)) {
+        return NextResponse.json({ error: MOBILE_IN_USE_ERROR }, { status: 409 });
+      }
+    }
+    data.phone = phone || null;
+  }
 
   try {
     const customer = await withTenant(tenantId, (tx) => tx.customer.update({ where: { id }, data }));
     return NextResponse.json(customer);
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return NextResponse.json(
-        { error: "This VAT ID is already used by another customer" },
-        { status: 409 }
-      );
+      return NextResponse.json({ error: MOBILE_IN_USE_ERROR }, { status: 409 });
     }
     throw err;
   }

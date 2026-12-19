@@ -11,6 +11,7 @@ import { PAGE_SIZE } from "@/lib/receipts/constants";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
 import { applyStockMovement } from "@/lib/inventory/apply-stock-movement";
 import { getReceiptReturnStatuses } from "@/lib/receipts/creditable-lines";
+import { normalizeMobile } from "@/lib/customers/contact";
 
 class ReceiptError extends Error {
   status: number;
@@ -119,7 +120,8 @@ export async function POST(request: Request) {
   const customerDraft = body.customer ?? {};
   const draftName = typeof customerDraft.name === "string" ? customerDraft.name.trim() : "";
   const draftVatId = typeof customerDraft.vatId === "string" ? customerDraft.vatId.trim() : "";
-  const hasFullCustomer = draftName.length > 0 && draftVatId.length > 0;
+  const draftPhone = typeof customerDraft.phone === "string" ? normalizeMobile(customerDraft.phone) : "";
+  const hasFullCustomer = draftName.length > 0 && draftPhone.length > 0;
 
   const trimmedNotes = typeof body.notes === "string" ? body.notes.trim() : "";
   const notes = trimmedNotes || null;
@@ -285,30 +287,33 @@ export async function POST(request: Request) {
 
       let customerId: string;
       if (hasFullCustomer) {
-        // Find-or-create by VAT ID: the cashier may have picked a suggestion (in
-        // which case these fields already exactly match a stored customer) or typed
-        // the VAT ID manually without using the suggestion dropdown. Either way, VAT
-        // ID is the tenant-unique key, so look up first rather than blindly creating
-        // -- this also means any edits to the other fields after a match are silently
-        // ignored in favor of the stored record, which is deliberate: a receipt save
-        // is not a customer-editing flow, and VAT ID/legal name are treated as fixed
-        // facts here, not something a cashier can casually overwrite mid-sale.
-        // Deactivated customers are excluded from the primary match -- their VAT ID
-        // shouldn't silently attach a new receipt to a record nobody can see or edit
-        // anymore. But `vatId` is unique per tenant regardless of `isActive`, so if a
-        // deactivated customer already holds this VAT ID, reactivate that same row
-        // instead of trying to create a second one (which would just fail on the
-        // unique constraint) -- transacting with them again is exactly what
+        // Find-or-create by normalized mobile number: the cashier may have
+        // picked a suggestion (in which case these fields already exactly match
+        // a stored customer) or typed the mobile manually without using the
+        // dropdown. Either way, mobile is now the tenant-unique key, so look up
+        // first rather than blindly creating. Compared in JS with
+        // normalizeMobile so legacy records saved with formatting (spaces,
+        // dashes) still match. Edits to the other fields after a match are
+        // deliberately ignored in favor of the stored record: a receipt save is
+        // not a customer-editing flow.
+        //
+        // Deactivated customers are excluded from the primary match -- their
+        // mobile shouldn't silently attach a new receipt to a record nobody can
+        // see or edit anymore. But the mobile is unique per tenant regardless
+        // of isActive, so if a deactivated customer already holds it, reactivate
+        // that same row instead of attempting a create that would violate the
+        // unique index -- transacting with them again is exactly what
         // "reactivate" means.
-        const existing = await txn.customer.findFirst({
-          where: { tenantId, vatId: draftVatId, isActive: true },
+        const sameMobile = await txn.customer.findMany({
+          where: { tenantId, phone: { not: null } },
+          select: { id: true, phone: true, isActive: true },
         });
+        const matchesMobile = (phone: string | null) => normalizeMobile(phone) === draftPhone;
+        const existing = sameMobile.find((c) => c.isActive && matchesMobile(c.phone));
         if (existing) {
           customerId = existing.id;
         } else {
-          const inactive = await txn.customer.findFirst({
-            where: { tenantId, vatId: draftVatId, isActive: false },
-          });
+          const inactive = sameMobile.find((c) => !c.isActive && matchesMobile(c.phone));
           if (inactive) {
             const reactivated = await txn.customer.update({
               where: { id: inactive.id },
@@ -320,9 +325,9 @@ export async function POST(request: Request) {
               data: {
                 tenantId,
                 name: draftName,
-                vatId: draftVatId,
+                vatId: draftVatId || null,
+                phone: draftPhone,
                 crNumber: typeof customerDraft.crNumber === "string" ? customerDraft.crNumber.trim() || null : null,
-                phone: typeof customerDraft.phone === "string" ? customerDraft.phone.trim() || null : null,
                 address: typeof customerDraft.address === "string" ? customerDraft.address.trim() || null : null,
               } as Prisma.CustomerUncheckedCreateInput,
             });
@@ -330,9 +335,10 @@ export async function POST(request: Request) {
           }
         }
       } else {
-        // Name or VAT ID (or both) missing -- per spec, this is never saved to the
-        // Customers table; the receipt falls back to the tenant's walk-in customer
-        // and whatever partial info was typed is simply not persisted anywhere.
+        // Name or mobile missing -- per spec, this is never saved to the
+        // Customers table; the receipt falls back to the tenant's walk-in
+        // customer and whatever partial info was typed is simply not persisted
+        // anywhere.
         // Every tenant is *supposed* to get a Walk-in Customer row at onboarding
         // (seed-tenant.ts), but a receipt save shouldn't hard-fail for a tenant that
         // ended up without one for any reason -- lazily creating it here, after the
@@ -430,7 +436,7 @@ export async function POST(request: Request) {
     }
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       // Two different unique constraints can raise P2002 here: Customer's
-      // `@@unique([tenantId, vatId])` (the long-standing case) and Document's
+      // `@@unique([tenantId, phone])` and Document's
       // `@@unique([tenantId, type, number])` -- the latter is reachable now
       // that a `preAssigned` number's app-level `alreadyUsed` check (above)
       // can lose a race to a near-simultaneous duplicate submission and fall
@@ -444,7 +450,7 @@ export async function POST(request: Request) {
       if (targetDescription.includes("number")) {
         return NextResponse.json({ error: "This number has already been used" }, { status: 409 });
       }
-      return NextResponse.json({ error: "This VAT ID is already used by another customer" }, { status: 409 });
+      return NextResponse.json({ error: "This mobile number is already used by another customer" }, { status: 409 });
     }
     throw err;
   }

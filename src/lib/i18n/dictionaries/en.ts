@@ -132,6 +132,9 @@ export const en: Dictionary = {
       crNumber: "CR Number",
       phone: "Phone",
       address: "Address",
+      mobileExistingHint: (name) => `Existing customer: ${name}`,
+      mobileNewHint: "New mobile number — this customer will be saved.",
+      mobileRequiredHint: "Add a mobile number to save this customer; otherwise it is treated as walk-in.",
     },
     itemsSection: {
       title: "Items",

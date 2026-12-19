@@ -6,6 +6,7 @@ import { round2, round3, calculateLine, calculateLineFromTotal, calculateDocumen
 import { withTenant } from "@/lib/db/tenant-context";
 import { PAGE_SIZE } from "@/lib/receipts/constants";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
+import { normalizeMobile } from "@/lib/customers/contact";
 import { parseQuotationNumberQuery, extractQuotationNumberPrefix, quotationNumberPrefixRanges } from "@/lib/quotations/quotation-number";
 
 class QuotationError extends Error {
@@ -95,7 +96,8 @@ export async function POST(request: Request) {
   const customerDraft = body.customer ?? {};
   const draftName = typeof customerDraft.name === "string" ? customerDraft.name.trim() : "";
   const draftVatId = typeof customerDraft.vatId === "string" ? customerDraft.vatId.trim() : "";
-  const hasFullCustomer = draftName.length > 0 && draftVatId.length > 0;
+  const draftPhone = typeof customerDraft.phone === "string" ? normalizeMobile(customerDraft.phone) : "";
+  const hasFullCustomer = draftName.length > 0 && draftPhone.length > 0;
 
   const trimmedNotes = typeof body.notes === "string" ? body.notes.trim() : "";
   const notes = trimmedNotes || null;
@@ -224,15 +226,21 @@ export async function POST(request: Request) {
 
       let customerId: string;
       if (hasFullCustomer) {
-        const existing = await txn.customer.findFirst({
-          where: { tenantId, vatId: draftVatId, isActive: true },
+        // Same find-or-create-by-normalized-mobile rule as the receipt save
+        // (src/app/api/receipts/route.ts holds the full reasoning): the mobile
+        // number is the tenant-unique key, legacy formatting is matched in JS,
+        // the stored record wins over typed edits, and a deactivated match is
+        // reactivated instead of violating the unique index.
+        const sameMobile = await txn.customer.findMany({
+          where: { tenantId, phone: { not: null } },
+          select: { id: true, phone: true, isActive: true },
         });
+        const matchesMobile = (phone: string | null) => normalizeMobile(phone) === draftPhone;
+        const existing = sameMobile.find((c) => c.isActive && matchesMobile(c.phone));
         if (existing) {
           customerId = existing.id;
         } else {
-          const inactive = await txn.customer.findFirst({
-            where: { tenantId, vatId: draftVatId, isActive: false },
-          });
+          const inactive = sameMobile.find((c) => !c.isActive && matchesMobile(c.phone));
           if (inactive) {
             const reactivated = await txn.customer.update({
               where: { id: inactive.id },
@@ -244,9 +252,9 @@ export async function POST(request: Request) {
               data: {
                 tenantId,
                 name: draftName,
-                vatId: draftVatId,
+                vatId: draftVatId || null,
+                phone: draftPhone,
                 crNumber: typeof customerDraft.crNumber === "string" ? customerDraft.crNumber.trim() || null : null,
-                phone: typeof customerDraft.phone === "string" ? customerDraft.phone.trim() || null : null,
                 address: typeof customerDraft.address === "string" ? customerDraft.address.trim() || null : null,
               } as Prisma.CustomerUncheckedCreateInput,
             });
@@ -311,7 +319,7 @@ export async function POST(request: Request) {
     }
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       // Two different unique constraints can raise P2002 here: Customer's
-      // `@@unique([tenantId, vatId])` (the long-standing case) and Document's
+      // `@@unique([tenantId, phone])` and Document's
       // `@@unique([tenantId, type, number])` -- the latter is reachable now
       // that a `preAssigned` number's app-level `alreadyUsed` check (above)
       // can lose a race to a near-simultaneous duplicate submission and fall
@@ -325,7 +333,7 @@ export async function POST(request: Request) {
       if (targetDescription.includes("number")) {
         return NextResponse.json({ error: "This number has already been used" }, { status: 409 });
       }
-      return NextResponse.json({ error: "This VAT ID is already used by another customer" }, { status: 409 });
+      return NextResponse.json({ error: "This mobile number is already used by another customer" }, { status: 409 });
     }
     throw err;
   }

@@ -183,7 +183,7 @@ model Customer {
 
   documents Document[]
 
-  @@unique([tenantId, vatId])
+  @@unique([tenantId, phone])
 }
 
 model Product {
