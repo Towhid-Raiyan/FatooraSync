@@ -36,6 +36,7 @@ const sampleDoc: PendingDocument = {
 describe("outbox", () => {
   beforeEach(async () => {
     await offlineDb.pendingReceipts.clear();
+    await offlineDb.pendingQuotations.clear();
   });
 
   afterEach(() => {
@@ -90,6 +91,37 @@ describe("outbox", () => {
 
     const [, init] = (global.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0];
     expect(JSON.parse(init.body as string).createdAt).toBe("2026-08-27T10:00:00.000Z");
+  });
+
+  it("replays the selected payment method for a queued receipt", async () => {
+    await enqueuePending("receipt", { ...sampleDoc, paymentMethod: "BANK" });
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "doc-1", number: 8 }) });
+
+    await replayPending("receipt");
+
+    const [, init] = (global.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0];
+    expect(JSON.parse(init.body as string).paymentMethod).toBe("BANK");
+  });
+
+  it("replays a legacy receipt with no stored payment method as Cash", async () => {
+    await enqueuePending("receipt", sampleDoc);
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "doc-1", number: 8 }) });
+
+    await replayPending("receipt");
+
+    const [, init] = (global.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0];
+    expect(JSON.parse(init.body as string).paymentMethod).toBe("CASH");
+  });
+
+  it("never sends a payment method when replaying a quotation", async () => {
+    await enqueuePending("quotation", { ...sampleDoc, paymentMethod: "BANK" });
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "doc-1", number: 8 }) });
+
+    await replayPending("quotation");
+
+    const [url, init] = (global.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0];
+    expect(url).toBe("/api/quotations");
+    expect(JSON.parse(init.body as string)).not.toHaveProperty("paymentMethod");
   });
 
   it("replays in creation order, not uuid order", async () => {

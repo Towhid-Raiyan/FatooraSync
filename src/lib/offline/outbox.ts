@@ -54,6 +54,9 @@ export async function replayPending(kind: Kind): Promise<{ synced: number; still
           customer: doc.customer,
           lines: doc.lines,
           notes: doc.notes,
+          // Receipts queued before Pay by became required have no stored
+          // method; replay them as Cash so old unsynced sales can still land.
+          ...(kind === "receipt" ? { paymentMethod: doc.paymentMethod ?? "CASH" } : {}),
           // The moment the cashier actually made the sale -- which may be hours
           // before this replay runs. It's already been printed (and, for a
           // receipt, baked into the ZATCA QR's timestamp field), so the server

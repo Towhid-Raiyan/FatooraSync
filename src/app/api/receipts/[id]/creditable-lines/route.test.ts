@@ -51,6 +51,7 @@ describe("GET /api/receipts/[id]/creditable-lines", () => {
             { productId: product.id, quantity: "3" },
             { productId: product.id, quantity: "5" },
           ],
+          paymentMethod: "CASH",
         }),
       })
     );
@@ -161,6 +162,7 @@ describe("GET /api/receipts/[id]/creditable-lines", () => {
         body: JSON.stringify({
           customer: { name: "", vatId: "" },
           lines: [{ productId: fractionalProduct.id, quantity: "0.3" }],
+          paymentMethod: "CASH",
         }),
       })
     );

@@ -32,6 +32,7 @@ async function seedReceipt(quantities: number[]) {
       body: JSON.stringify({
         customer: { name: "", vatId: "" },
         lines: quantities.map((quantity) => ({ productId, quantity: String(quantity) })),
+        paymentMethod: "CASH",
       }),
     })
   );
@@ -120,6 +121,7 @@ describe("POST /api/credit-notes", () => {
           body: JSON.stringify({
             customer: { name: "", vatId: "" },
             lines: [{ productId, quantity: "3", lineTotal: "12.00" }],
+            paymentMethod: "CASH",
           }),
         })
       );
@@ -431,6 +433,7 @@ describe("POST /api/credit-notes", () => {
         body: JSON.stringify({
           customer: { name: "", vatId: "" },
           lines: [{ productId, quantity: "4", unitPrice: "22.50", discount: "10.00" }],
+          paymentMethod: "CASH",
         }),
       })
     );

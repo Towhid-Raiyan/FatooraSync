@@ -402,10 +402,16 @@ export async function GET(request: Request) {
     // the INT4 range and falls through to the `contains` branches below instead
     // of throwing.
     const parsedNumber = parseQuotationNumberQuery(search);
+    // Phones are stored canonically (see normalizeMobile); normalize the typed
+    // query too so formatted or Arabic-Indic-digit mobile searches still match.
+    const mobileSearch = normalizeMobile(search);
     where.OR = [
       ...(parsedNumber !== null ? [{ number: parsedNumber }] : []),
       { customer: { name: { contains: search, mode: "insensitive" } } },
       { customer: { vatId: { contains: search, mode: "insensitive" } } },
+      ...(mobileSearch
+        ? [{ customer: { phone: { contains: mobileSearch, mode: "insensitive" as const } } }]
+        : []),
     ];
   }
 

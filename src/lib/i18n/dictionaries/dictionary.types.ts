@@ -159,6 +159,13 @@ export interface Dictionary {
       };
     };
     notesTitle: string;
+    payment: {
+      title: string;
+      cash: string;
+      bank: string;
+      credit: string;
+      requiredError: string;
+    };
     totals: {
       title: string;
       subtotal: string;

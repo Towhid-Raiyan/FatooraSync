@@ -527,6 +527,16 @@ describe("/api/quotations", () => {
       expect(body.quotations[0].customerVatId).toBe(historyCustomerVatId);
     });
 
+    it("searches by customer mobile, including formatted or Arabic-Indic-digit input", { timeout: 30000 }, async () => {
+      for (const query of ["0500000922", "050 000-0922", "5000009", "٠٥٠٠٠٠٠٩٢٢"]) {
+        const response = await GET(getRequest(`?search=${encodeURIComponent(query)}`));
+        expect(response.status).toBe(200);
+        const body = await response.json();
+        expect(body.total).toBe(1);
+        expect(body.quotations[0].customerName).toBe("Fresh Customer");
+      }
+    });
+
     it("searches by customer name substring, case-insensitively", { timeout: 30000 }, async () => {
       const response = await GET(getRequest("?search=fresh"));
       const body = await response.json();

@@ -24,6 +24,7 @@ async function seedReceipt(quantities: number[]) {
       body: JSON.stringify({
         customer: { name: "", vatId: "" },
         lines: quantities.map((quantity) => ({ productId, quantity: String(quantity) })),
+        paymentMethod: "CASH",
       }),
     })
   );

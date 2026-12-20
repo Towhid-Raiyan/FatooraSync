@@ -11,6 +11,7 @@ import { PAGE_SIZE } from "@/lib/receipts/constants";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
 import { applyStockMovement } from "@/lib/inventory/apply-stock-movement";
 import { getReceiptReturnStatuses } from "@/lib/receipts/creditable-lines";
+import { isReceiptPaymentMethod } from "@/lib/receipts/payment-method";
 import { normalizeMobile } from "@/lib/customers/contact";
 
 class ReceiptError extends Error {
@@ -62,6 +63,14 @@ export async function POST(request: Request) {
   const body = await request.json();
   const deviceId = request.headers.get("X-Device-Id");
   const preAssigned = body.preAssigned as { number: number; uuid: string } | undefined;
+
+  const paymentMethod = isReceiptPaymentMethod(body.paymentMethod) ? body.paymentMethod : null;
+  if (!paymentMethod) {
+    return NextResponse.json(
+      { error: "paymentMethod must be CASH, BANK, or CREDIT" },
+      { status: 400 }
+    );
+  }
 
   const rawLines: RawLine[] = Array.isArray(body.lines) ? body.lines : [];
   if (rawLines.length === 0) {
@@ -385,6 +394,7 @@ export async function POST(request: Request) {
           subtotal,
           vatTotal,
           grandTotal,
+          paymentMethod,
           notes,
           uuid,
           invoiceHash,
@@ -512,10 +522,17 @@ export async function GET(request: Request) {
     // is the correct behavior for a VAT ID search anyway.
     const parsed = /^\d+$/.test(strippedHash) ? Number(strippedHash) : null;
     const parsedNumber = parsed !== null && parsed <= 2147483647 ? parsed : null;
+    // Phones are stored in their canonical normalizeMobile() form, so a
+    // formatted query like "050 123-4567" (or one typed with Arabic-Indic
+    // digits) must be normalized too before it can match the stored value.
+    const mobileSearch = normalizeMobile(search);
     where.OR = [
       ...(parsedNumber !== null ? [{ number: parsedNumber }] : []),
       { customer: { name: { contains: search, mode: "insensitive" } } },
       { customer: { vatId: { contains: search, mode: "insensitive" } } },
+      ...(mobileSearch
+        ? [{ customer: { phone: { contains: mobileSearch, mode: "insensitive" as const } } }]
+        : []),
     ];
   }
 

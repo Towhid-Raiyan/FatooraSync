@@ -39,7 +39,7 @@ describe("GET /api/credit-notes/[id]/print-data", () => {
     const receiptResponse = await createReceipt(
       new Request("http://localhost/api/receipts", {
         method: "POST",
-        body: JSON.stringify({ customer: { name: "", vatId: "" }, lines: [{ productId: product.id, quantity: "2" }] }),
+        body: JSON.stringify({ customer: { name: "", vatId: "" }, lines: [{ productId: product.id, quantity: "2" }], paymentMethod: "CASH" }),
       })
     );
     const receipt = await receiptResponse.json();

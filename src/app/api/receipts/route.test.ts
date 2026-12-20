@@ -18,8 +18,20 @@ vi.mock("@/lib/auth/config", () => ({
   auth: async () => mockSession,
 }));
 
-function postRequest(body: unknown) {
+function rawPostRequest(body: unknown) {
   return new Request("http://localhost/api/receipts", { method: "POST", body: JSON.stringify(body) });
+}
+
+function postRequest(body: unknown) {
+  // Most existing receipt tests are about line math/customer resolution, not
+  // payment; default them to Cash so the now-required Pay by field doesn't
+  // obscure what each test is actually asserting. Tests that need a different
+  // method (or deliberately omit it) pass it explicitly rawPostRequest().
+  const payload =
+    typeof body === "object" && body !== null && !("paymentMethod" in body)
+      ? { paymentMethod: "CASH", ...(body as Record<string, unknown>) }
+      : body;
+  return rawPostRequest(payload);
 }
 
 describe("/api/receipts", () => {
@@ -101,6 +113,40 @@ describe("/api/receipts", () => {
 
     const product = await withTenant(tenantId, (tx) => tx.product.findUniqueOrThrow({ where: { id: productId } }));
     expect(product.quantity.toString()).toBe("3"); // 5 - 2
+  });
+
+  it("requires paymentMethod to be one of CASH, BANK, or CREDIT", { timeout: 30000 }, async () => {
+    const base = { customer: { name: "", vatId: "" }, lines: [{ productId, quantity: "1" }] };
+    for (const body of [
+      base,
+      { ...base, paymentMethod: "" },
+      { ...base, paymentMethod: "CARD" },
+      { ...base, paymentMethod: "cash" },
+    ]) {
+      const response = await POST(rawPostRequest(body));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe("paymentMethod must be CASH, BANK, or CREDIT");
+    }
+  });
+
+  it("persists the selected paymentMethod for every allowed option", { timeout: 60000 }, async () => {
+    for (const paymentMethod of ["CASH", "BANK", "CREDIT"] as const) {
+      const response = await POST(
+        postRequest({
+          customer: { name: "", vatId: "" },
+          lines: [{ productId, quantity: "1" }],
+          paymentMethod,
+        })
+      );
+      expect(response.status).toBe(201);
+      const body = await response.json();
+      expect(body.paymentMethod).toBe(paymentMethod);
+
+      const stored = await withTenant(tenantId, (tx) =>
+        tx.document.findUniqueOrThrow({ where: { id: body.id } })
+      );
+      expect(stored.paymentMethod).toBe(paymentMethod);
+    }
   });
 
   it("falls back to the walk-in customer when only the name is provided", { timeout: 30000 }, async () => {
@@ -567,6 +613,7 @@ describe("/api/receipts", () => {
       body: JSON.stringify({
         customer: {},
         lines: [{ productId, quantity: 1 }],
+        paymentMethod: "CASH",
         preAssigned: { number: leased, uuid: "11111111-1111-1111-1111-111111111111" },
       }),
     });
@@ -583,6 +630,7 @@ describe("/api/receipts", () => {
       body: JSON.stringify({
         customer: {},
         lines: [{ productId, quantity: 1 }],
+        paymentMethod: "CASH",
         preAssigned: { number: 999999, uuid: "22222222-2222-2222-2222-222222222222" },
       }),
     });
@@ -607,6 +655,7 @@ describe("/api/receipts", () => {
     const body = {
       customer: {},
       lines: [{ productId, quantity: 1 }],
+      paymentMethod: "CASH",
       preAssigned: { number: leased, uuid: "33333333-3333-3333-3333-333333333333" },
     };
     const makeRequest = () =>
@@ -648,6 +697,7 @@ describe("/api/receipts", () => {
       body: JSON.stringify({
         customer: {},
         lines: [{ productId, quantity: 1 }],
+        paymentMethod: "CASH",
         createdAt: offlineCreatedAt,
         preAssigned: { number: leased, uuid: "44444444-4444-4444-4444-444444444444" },
       }),
@@ -689,6 +739,7 @@ describe("/api/receipts", () => {
           body: JSON.stringify({
             customer: {},
             lines: [{ productId, quantity: 1 }],
+            paymentMethod: "CASH",
             createdAt,
             preAssigned: { number, uuid },
           }),
@@ -891,6 +942,21 @@ describe("/api/receipts", () => {
           body.receipts.every((r: { customerVatId: string }) => r.customerVatId === "300000000000457")
         ).toBe(true);
         expect(body.receipts.every((r: { grandTotal: string }) => r.grandTotal === "11.5")).toBe(true);
+      } finally {
+        mockSession = { user: { tenantId, id: userId } };
+      }
+    });
+
+    it("searches by customer mobile, including formatted or Arabic-Indic-digit input", { timeout: 30000 }, async () => {
+      mockSession = { user: { tenantId: historyTenantId, id: historyUserId } };
+      try {
+        for (const query of ["0500000457", "050 000-0457", "5000004", "٠٥٠٠٠٠٠٤٥٧"]) {
+          const response = await GET(historyRequest(`?search=${encodeURIComponent(query)}`));
+          expect(response.status).toBe(200);
+          const body = await response.json();
+          expect(body.total).toBe(15);
+          expect(body.receipts.every((r: { customerName: string }) => r.customerName === "History Customer")).toBe(true);
+        }
       } finally {
         mockSession = { user: { tenantId, id: userId } };
       }

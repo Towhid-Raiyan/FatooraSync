@@ -10,6 +10,7 @@ import { PrintModal } from "@/components/documents/print-modal";
 import type { SerializedProduct } from "@/components/products/products-client";
 import { round3, calculateLine, calculateLineFromTotal, calculateDocumentTotals } from "@/lib/receipts/calculate-totals";
 import { normalizeMobile } from "@/lib/customers/contact";
+import type { ReceiptPaymentMethod } from "@/lib/receipts/payment-method";
 import { formatQuotationNumber } from "@/lib/quotations/quotation-number";
 import { issueNumber } from "@/lib/offline/lease-store";
 import { enqueuePending } from "@/lib/offline/outbox";
@@ -51,6 +52,7 @@ interface ReceiptPayload {
   customer: CustomerDraft;
   lines: { productId: string; quantity: string; discount: string; unitPrice: string; lineTotal?: string }[];
   notes: string;
+  paymentMethod: ReceiptPaymentMethod;
 }
 
 export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate }: ReceiptFormProps) {
@@ -64,6 +66,7 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
 
   const [lines, setLines] = useState<ReceiptLine[]>([]);
   const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<ReceiptPaymentMethod | null>(null);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -248,12 +251,17 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
     setCustomerDraft(EMPTY_CUSTOMER_DRAFT);
     setLines([]);
     setNotes("");
+    setPaymentMethod(null);
     setError(null);
   }
 
   async function handleSave(printAfter: boolean) {
     if (lines.length === 0) {
       setError(dict.documentForm.totals.addAtLeastOneItem);
+      return;
+    }
+    if (!paymentMethod) {
+      setError(dict.documentForm.payment.requiredError);
       return;
     }
     setSaving(true);
@@ -269,6 +277,7 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
         ...(line.totalOverride !== null ? { lineTotal: line.totalOverride } : {}),
       })),
       notes,
+      paymentMethod,
     };
 
     // The real network save stays the first thing tried, and its success path is
@@ -406,6 +415,7 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
           ...(line.lineTotal !== undefined ? { lineTotal: Number(line.lineTotal) } : {}),
         })),
         notes: payload.notes,
+        paymentMethod: payload.paymentMethod,
         createdAt,
         status: "pending" as const,
       };
@@ -430,13 +440,13 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       {/* Below xl (1280px -- phones, and iPad Pro in portrait) this is a plain
-          stacked column in DOM/reading order: Customer, Items, Notes, Totals,
-          and the page scrolls normally like any form. xl:grid-rows-[auto_1fr]
+          stacked column in DOM/reading order: Customer, Items, Notes, Pay by,
+          Totals, and the page scrolls normally like any form. xl:grid-rows
           switches to the desktop layout, where explicit col-start/row-start
-          placement re-arranges the same four cards into Customer+Notes on
-          row 1 (sharing one height automatically via CSS Grid's item stretch)
-          and Items+Totals filling the rest, with only the item rows
-          scrolling (see items-section.tsx). */}
+          placement re-arranges the same cards into Customer+Notes on row 1,
+          Pay by on row 2, and Totals on row 3, with Items spanning the two
+          right-hand lower rows and only the item rows scrolling (see
+          items-section.tsx). */}
       {/* content-start: below xl the 4 cards are auto-height implicit rows, but
           the grid itself is stretched (flex-1) to fill the page -- without this,
           Grid's default align-content:stretch was distributing that leftover
@@ -444,7 +454,7 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
           else) taller than its actual content and starving the item rows of
           usable height inside it. Harmless at xl+: the explicit 1fr row there
           already consumes all leftover space on its own. */}
-      <div className="grid flex-1 content-start grid-cols-1 gap-4 min-h-0 xl:grid-cols-[4fr_1fr] xl:grid-rows-[auto_1fr]">
+      <div className="grid flex-1 content-start grid-cols-1 gap-4 min-h-0 xl:grid-cols-[4fr_1fr] xl:grid-rows-[auto_auto_1fr]">
         <CustomerSection
           customers={customers}
           draft={customerDraft}
@@ -468,7 +478,7 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
           onTotalChange={handleTotalChange}
           onOpenQuickCreate={() => setQuickCreateOpen(true)}
           onSelectQuotation={handleSelectQuotation}
-          className="xl:col-start-1 xl:row-start-2 xl:min-h-0"
+          className="xl:col-start-1 xl:row-start-2 xl:row-end-4 xl:min-h-0"
         />
 
         {/* overflow-visible: Card's default overflow-hidden makes CSS Grid treat this
@@ -490,7 +500,42 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
           </CardContent>
         </Card>
 
-        <div className="xl:col-start-2 xl:row-start-2 xl:min-h-0">
+        <Card className="overflow-visible border border-border-subtle shadow-[0_1px_2px_rgba(16,44,30,0.03),0_6px_16px_rgba(16,44,30,0.05)] [--card-spacing:13.5px] xl:col-start-2 xl:row-start-2">
+          <CardHeader>
+            <CardTitle className="text-heading">{dict.documentForm.payment.title}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div
+              role="group"
+              aria-label={dict.documentForm.payment.title}
+              className="grid grid-cols-3 gap-2"
+            >
+              {(
+                [
+                  { value: "CASH", label: dict.documentForm.payment.cash },
+                  { value: "BANK", label: dict.documentForm.payment.bank },
+                  { value: "CREDIT", label: dict.documentForm.payment.credit },
+                ] as const satisfies readonly { value: ReceiptPaymentMethod; label: string }[]
+              ).map((option) => (
+                <Button
+                  key={option.value}
+                  type="button"
+                  variant={paymentMethod === option.value ? "primary" : "outline"}
+                  aria-pressed={paymentMethod === option.value}
+                  className="w-full"
+                  onClick={() => {
+                    setPaymentMethod(option.value);
+                    if (error === dict.documentForm.payment.requiredError) setError(null);
+                  }}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="xl:col-start-2 xl:row-start-3 xl:min-h-0">
           <Card className="border border-border-subtle shadow-[0_1px_2px_rgba(16,44,30,0.03),0_6px_16px_rgba(16,44,30,0.05)] [--card-spacing:18.5px]">
             <CardHeader>
               <CardTitle className="text-heading">{dict.documentForm.totals.title}</CardTitle>

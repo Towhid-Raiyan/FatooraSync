@@ -161,6 +161,13 @@ export const en: Dictionary = {
       },
     },
     notesTitle: "Notes",
+    payment: {
+      title: "Pay by",
+      cash: "Cash",
+      bank: "Bank",
+      credit: "Credit",
+      requiredError: "Select a payment method",
+    },
     totals: {
       title: "Totals",
       subtotal: "Subtotal",
@@ -174,7 +181,7 @@ export const en: Dictionary = {
     },
   },
   receiptHistory: {
-    searchPlaceholder: "Receipt #, customer name, or VAT ID",
+    searchPlaceholder: "Receipt #, customer name, mobile, or VAT ID",
     noMatching: "No matching receipts",
     noneYet: "No receipts yet — create your first one",
     number: "Receipt #",
@@ -184,7 +191,7 @@ export const en: Dictionary = {
     loadError: "Something went wrong loading receipts",
   },
   quotationHistory: {
-    searchPlaceholder: "Quotation #, customer name, or VAT ID",
+    searchPlaceholder: "Quotation #, customer name, mobile, or VAT ID",
     noMatching: "No matching quotations",
     noneYet: "No quotations yet — create your first one",
     number: "Quotation #",

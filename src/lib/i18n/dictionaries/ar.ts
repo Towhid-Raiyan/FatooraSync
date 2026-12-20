@@ -161,6 +161,13 @@ export const ar: Dictionary = {
       },
     },
     notesTitle: "ملاحظات",
+    payment: {
+      title: "الدفع بواسطة",
+      cash: "نقداً",
+      bank: "بنك",
+      credit: "آجل",
+      requiredError: "اختر طريقة الدفع",
+    },
     totals: {
       title: "الإجماليات",
       subtotal: "الإجمالي الفرعي",
@@ -174,7 +181,7 @@ export const ar: Dictionary = {
     },
   },
   receiptHistory: {
-    searchPlaceholder: "رقم الفاتورة أو اسم العميل أو الرقم الضريبي",
+    searchPlaceholder: "رقم الفاتورة أو اسم العميل أو رقم الجوال أو الرقم الضريبي",
     noMatching: "لا توجد فواتير مطابقة",
     noneYet: "لا توجد فواتير بعد — أنشئ أول فاتورة",
     number: "رقم الفاتورة",
@@ -184,7 +191,7 @@ export const ar: Dictionary = {
     loadError: "حدث خطأ أثناء تحميل الفواتير",
   },
   quotationHistory: {
-    searchPlaceholder: "رقم عرض السعر أو اسم العميل أو الرقم الضريبي",
+    searchPlaceholder: "رقم عرض السعر أو اسم العميل أو رقم الجوال أو الرقم الضريبي",
     noMatching: "لا توجد عروض أسعار مطابقة",
     noneYet: "لا توجد عروض أسعار بعد — أنشئ أول عرض",
     number: "رقم العرض",

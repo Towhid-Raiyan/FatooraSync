@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import type { ReceiptPaymentMethod } from "@/lib/receipts/payment-method";
 
 export interface CachedProduct {
   id: string;
@@ -74,6 +75,10 @@ export interface PendingDocument {
   customer: { name: string; vatId: string; crNumber: string; phone: string; address: string };
   lines: PendingLine[];
   notes: string;
+  // Required on newly queued receipts; quotations leave it unset. Optional so
+  // receipts queued by an older app build (before Pay by existed) remain
+  // readable and can still replay (see outbox.ts).
+  paymentMethod?: ReceiptPaymentMethod;
   createdAt: string; // ISO 8601, set at local creation time for offline printing
   status: "pending" | "syncing" | "failed";
 }

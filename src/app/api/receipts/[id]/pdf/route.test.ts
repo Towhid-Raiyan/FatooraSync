@@ -37,7 +37,7 @@ describe("GET /api/receipts/[id]/pdf", () => {
     const saveResponse = await createReceipt(
       new Request("http://localhost/api/receipts", {
         method: "POST",
-        body: JSON.stringify({ customer: { name: "", vatId: "" }, lines: [{ productId: product.id, quantity: "1" }] }),
+        body: JSON.stringify({ customer: { name: "", vatId: "" }, lines: [{ productId: product.id, quantity: "1" }], paymentMethod: "CASH" }),
       })
     );
     const saved = await saveResponse.json();
