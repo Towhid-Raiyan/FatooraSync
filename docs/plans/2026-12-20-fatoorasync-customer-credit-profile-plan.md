@@ -1,6 +1,6 @@
 # Customer Credit Profile — Brainstorm, Prototype & Approval Record
 
-> **Status:** IMPLEMENTED (uncommitted working tree) — Phases 1–4 completed 2026-12-20/21; verified in §10.
+> **Status:** IMPLEMENTED & COMMITTED — Phases 1–4 completed 2026-12-20/21; commit `78e3082` on `main`; verified in §10.
 > **Date:** 2026-12-20 (updated 2026-12-21)
 > **Repo:** `D:\Project\FatooraSync` (`main`, base commit `6ede32e`)
 > **Interactive prototype:** `C:\Users\Towhidul Alam\Documents\Default Project\customer-credit-profile-demo.html`
@@ -314,7 +314,7 @@ Response includes the payment, allocations, new customer summary, and `receipt` 
 - [x] Component tests / any existing UI test conventions.
 - [x] Full `npm test`, `npm run typecheck`, ESLint on changed files, `npm run build`.
 - [x] Browser smoke test on desktop + mobile + Arabic.
-- [ ] Commit only the receipt-badge files and customer-credit feature files; leave pre-existing unrelated changes alone.
+- [x] Commit only the receipt-badge files and customer-credit feature files (commit `78e3082`); pre-existing unrelated changes left untouched.
 - [x] Document migration/deployment step (apply Prisma migration before deploy).
 
 **Deployment step:** before deploying this build, run `npx prisma migrate deploy` against the target database. The migration adds enum `CreditPaymentMethod`, column `Tenant.nextCreditPaymentNumber`, tables `CreditPayment`, `CreditPaymentAllocation`, `CreditPaymentReceipt`, indexes and foreign keys (additive only, no data rewrite). The local `.env` database already reports 24 migrations and up to date.
