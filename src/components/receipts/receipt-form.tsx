@@ -255,6 +255,21 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
     setError(null);
   }
 
+  function hasCreditCustomer() {
+    return customerDraft.name.trim().length > 0 && normalizeMobile(customerDraft.phone).length > 0;
+  }
+
+  function handleCustomerDraftChange(next: CustomerDraft) {
+    setCustomerDraft(next);
+    if (
+      error === dict.documentForm.payment.creditRequiresCustomer &&
+      next.name.trim().length > 0 &&
+      normalizeMobile(next.phone).length > 0
+    ) {
+      setError(null);
+    }
+  }
+
   async function handleSave(printAfter: boolean) {
     if (lines.length === 0) {
       setError(dict.documentForm.totals.addAtLeastOneItem);
@@ -262,6 +277,12 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
     }
     if (!paymentMethod) {
       setError(dict.documentForm.payment.requiredError);
+      return;
+    }
+    // Guarded here (before both the online save and the offline queue) so a
+    // walk-in credit sale is rejected consistently and is never queued.
+    if (paymentMethod === "CREDIT" && !hasCreditCustomer()) {
+      setError(dict.documentForm.payment.creditRequiresCustomer);
       return;
     }
     setSaving(true);
@@ -458,7 +479,7 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
         <CustomerSection
           customers={customers}
           draft={customerDraft}
-          onDraftChange={setCustomerDraft}
+          onDraftChange={handleCustomerDraftChange}
           className="xl:col-start-1 xl:row-start-1"
         />
 
@@ -525,13 +546,23 @@ export function ReceiptForm({ initialCustomers, initialProducts, defaultVatRate 
                   className="w-full"
                   onClick={() => {
                     setPaymentMethod(option.value);
-                    if (error === dict.documentForm.payment.requiredError) setError(null);
+                    if (
+                      error === dict.documentForm.payment.requiredError ||
+                      error === dict.documentForm.payment.creditRequiresCustomer
+                    ) {
+                      setError(null);
+                    }
                   }}
                 >
                   {option.label}
                 </Button>
               ))}
             </div>
+            {paymentMethod === "CREDIT" && !hasCreditCustomer() && (
+              <p className="mt-2 text-xs text-amber-700">
+                {dict.documentForm.payment.creditRequiresCustomerHint}
+              </p>
+            )}
           </CardContent>
         </Card>
 

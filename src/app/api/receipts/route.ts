@@ -132,6 +132,19 @@ export async function POST(request: Request) {
   const draftPhone = typeof customerDraft.phone === "string" ? normalizeMobile(customerDraft.phone) : "";
   const hasFullCustomer = draftName.length > 0 && draftPhone.length > 0;
 
+  // Only explicit CREDIT receipts count toward a customer's credit balance.
+  // Walk-in/unnamed receipts have no profile to attach that balance to, so a
+  // credit sale must identify the customer by name + mobile.
+  if (paymentMethod === "CREDIT" && !hasFullCustomer) {
+    return NextResponse.json(
+      {
+        error: "Credit sales require a customer with a name and mobile number",
+        code: "CREDIT_REQUIRES_CUSTOMER",
+      },
+      { status: 400 }
+    );
+  }
+
   const trimmedNotes = typeof body.notes === "string" ? body.notes.trim() : "";
   const notes = trimmedNotes || null;
 
@@ -548,6 +561,7 @@ export async function GET(request: Request) {
           id: true,
           number: true,
           grandTotal: true,
+          paymentMethod: true,
           createdAt: true,
           customer: { select: { name: true, vatId: true } },
         },
@@ -566,6 +580,7 @@ export async function GET(request: Request) {
     customerVatId: doc.customer.vatId,
     createdAt: doc.createdAt.toISOString(),
     grandTotal: doc.grandTotal.toString(),
+    paymentMethod: doc.paymentMethod,
     hasRemainingReturnable: returnStatuses.get(doc.id) ?? false,
   }));
 

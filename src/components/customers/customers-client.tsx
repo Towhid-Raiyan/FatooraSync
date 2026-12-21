@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Customer } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +24,7 @@ export function CustomersClient({
 }) {
   const { dict } = useLocale();
   const { toast } = useToast();
+  const router = useRouter();
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
@@ -128,9 +131,33 @@ export function CustomersClient({
                 </TableHeader>
                 <TableBody>
                   {filtered.map((customer) => (
-                    <TableRow key={customer.id} className={!customer.isActive ? "opacity-50" : undefined}>
+                    <TableRow
+                      key={customer.id}
+                      onClick={
+                        customer.isWalkIn
+                          ? undefined
+                          : () => router.push(`/customers/${customer.id}`)
+                      }
+                      className={
+                        !customer.isWalkIn
+                          ? `cursor-pointer transition-colors hover:bg-muted/40 ${!customer.isActive ? "opacity-50" : ""}`
+                          : !customer.isActive
+                            ? "opacity-50"
+                            : undefined
+                      }
+                    >
                       <TableCell className="font-medium text-heading">
-                        {customer.name}
+                        {customer.isWalkIn ? (
+                          customer.name
+                        ) : (
+                          <Link
+                            href={`/customers/${customer.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="rounded-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {customer.name}
+                          </Link>
+                        )}
                         {customer.isWalkIn && (
                           <Badge variant="secondary" className="ms-2">
                             {dict.customers.systemBadge}
@@ -141,7 +168,7 @@ export function CustomersClient({
                       <TableCell>{customer.crNumber ?? "—"}</TableCell>
                       <TableCell>{customer.phone ?? "—"}</TableCell>
                       <TableCell>{customer.address ?? "—"}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end" onClick={(e) => e.stopPropagation()}>
                         {!customer.isWalkIn && canManageCatalog && (
                           <div className="flex justify-end gap-2">
                             <Button variant="outline" size="sm" onClick={() => setDialogState({ open: true, customer })}>
@@ -161,9 +188,27 @@ export function CustomersClient({
 
             <ul className="divide-y divide-border-subtle md:hidden">
               {filtered.map((customer) => (
-                <li key={customer.id} className={`p-4 ${!customer.isActive ? "opacity-50" : ""}`}>
+                <li
+                  key={customer.id}
+                  onClick={
+                    customer.isWalkIn ? undefined : () => router.push(`/customers/${customer.id}`)
+                  }
+                  className={`p-4 ${!customer.isActive ? "opacity-50" : ""} ${
+                    !customer.isWalkIn ? "cursor-pointer transition-colors hover:bg-muted/40" : ""
+                  }`}
+                >
                   <div className="font-medium text-heading">
-                    {customer.name}
+                    {customer.isWalkIn ? (
+                      customer.name
+                    ) : (
+                      <Link
+                        href={`/customers/${customer.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {customer.name}
+                      </Link>
+                    )}
                     {customer.isWalkIn && (
                       <Badge variant="secondary" className="ms-2">
                         {dict.customers.systemBadge}
@@ -176,7 +221,7 @@ export function CustomersClient({
                     {customer.address && <span>{customer.address}</span>}
                   </div>
                   {!customer.isWalkIn && canManageCatalog && (
-                    <div className="mt-3 flex gap-2">
+                    <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
                       <Button variant="outline" size="sm" onClick={() => setDialogState({ open: true, customer })}>
                         {dict.common.edit}
                       </Button>

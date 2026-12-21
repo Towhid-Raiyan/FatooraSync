@@ -20,6 +20,7 @@ export default async function ReceiptHistoryPage() {
           id: true,
           number: true,
           grandTotal: true,
+          paymentMethod: true,
           createdAt: true,
           customer: { select: { name: true, vatId: true } },
         },
@@ -38,6 +39,7 @@ export default async function ReceiptHistoryPage() {
     customerVatId: doc.customer.vatId,
     createdAt: doc.createdAt.toISOString(),
     grandTotal: doc.grandTotal.toString(),
+    paymentMethod: doc.paymentMethod,
     hasRemainingReturnable: returnStatuses.get(doc.id) ?? false,
   }));
 

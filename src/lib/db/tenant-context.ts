@@ -12,6 +12,9 @@ const TENANT_SCOPED_MODELS = new Set([
   "Refund",
   "PurchaseReceipt",
   "PurchaseReceiptLine",
+  "CreditPayment",
+  "CreditPaymentAllocation",
+  "CreditPaymentReceipt",
 ]);
 
 /**

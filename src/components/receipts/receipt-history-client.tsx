@@ -11,6 +11,7 @@ import { PAGE_SIZE } from "@/lib/receipts/constants";
 import { useLocale } from "@/lib/i18n/language-provider";
 import { formatRiyadhDate } from "@/lib/format-datetime";
 import { PrintModal } from "@/components/documents/print-modal";
+import type { ReceiptPaymentMethod } from "@/lib/receipts/payment-method";
 
 interface ReceiptRow {
   id: string;
@@ -19,8 +20,15 @@ interface ReceiptRow {
   customerVatId: string | null;
   createdAt: string;
   grandTotal: string;
+  paymentMethod: ReceiptPaymentMethod | null;
   hasRemainingReturnable: boolean;
 }
+
+const PAYMENT_BADGE_CLASS: Record<ReceiptPaymentMethod, string> = {
+  CASH: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  BANK: "border-sky-200 bg-sky-50 text-sky-700",
+  CREDIT: "border-amber-200 bg-amber-50 text-amber-700",
+};
 
 interface ReceiptsResponse {
   receipts: ReceiptRow[];
@@ -96,6 +104,23 @@ export function ReceiptHistoryClient({ initial }: { initial: ReceiptsResponse })
 
   const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
 
+  function paymentLabel(method: ReceiptPaymentMethod) {
+    return method === "CASH"
+      ? dict.documentForm.payment.cash
+      : method === "BANK"
+        ? dict.documentForm.payment.bank
+        : dict.documentForm.payment.credit;
+  }
+
+  function paymentBadge(method: ReceiptPaymentMethod | null) {
+    if (!method) return null;
+    return (
+      <Badge variant="outline" className={PAYMENT_BADGE_CLASS[method]}>
+        {paymentLabel(method)}
+      </Badge>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -147,8 +172,13 @@ export function ReceiptHistoryClient({ initial }: { initial: ReceiptsResponse })
                         {r.customerVatId && <div className="text-xs text-muted-fg">{r.customerVatId}</div>}
                       </TableCell>
                       <TableCell>{formatRiyadhDate(r.createdAt)}</TableCell>
-                      <TableCell className="text-right font-semibold text-heading">
-                        {Number(r.grandTotal).toFixed(2)} SAR
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <span className="font-semibold text-heading">
+                            {Number(r.grandTotal).toFixed(2)} SAR
+                          </span>
+                          {paymentBadge(r.paymentMethod)}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -186,9 +216,12 @@ export function ReceiptHistoryClient({ initial }: { initial: ReceiptsResponse })
                     <div className="font-medium text-heading">
                       <span className="font-mono text-xs text-muted-fg">#{r.number}</span> {r.customerName}
                     </div>
-                    <div className="mt-0.5 flex gap-3 text-xs text-muted-fg">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-fg">
                       <span>{formatRiyadhDate(r.createdAt)}</span>
-                      <span className="font-semibold text-heading">{Number(r.grandTotal).toFixed(2)} SAR</span>
+                      <span className="flex items-center gap-1.5 font-semibold text-heading">
+                        {Number(r.grandTotal).toFixed(2)} SAR
+                        {paymentBadge(r.paymentMethod)}
+                      </span>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">

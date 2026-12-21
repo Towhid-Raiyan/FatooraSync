@@ -130,10 +130,14 @@ describe("/api/receipts", () => {
   });
 
   it("persists the selected paymentMethod for every allowed option", { timeout: 60000 }, async () => {
+    // Credit sales require an identified customer (name + mobile); cash and
+    // bank still work for the walk-in customer.
+    const customerFor = (paymentMethod: "CASH" | "BANK" | "CREDIT") =>
+      paymentMethod === "CREDIT" ? { name: "Credit Buyer", phone: "0500000101" } : { name: "", vatId: "" };
     for (const paymentMethod of ["CASH", "BANK", "CREDIT"] as const) {
       const response = await POST(
         postRequest({
-          customer: { name: "", vatId: "" },
+          customer: customerFor(paymentMethod),
           lines: [{ productId, quantity: "1" }],
           paymentMethod,
         })
@@ -146,6 +150,28 @@ describe("/api/receipts", () => {
         tx.document.findUniqueOrThrow({ where: { id: body.id } })
       );
       expect(stored.paymentMethod).toBe(paymentMethod);
+    }
+  });
+
+  it("rejects CREDIT sales for the walk-in customer or a partial customer", { timeout: 30000 }, async () => {
+    for (const customer of [
+      { name: "", vatId: "" },
+      { name: "Name Only", vatId: "" },
+      { name: "", phone: "0500000102" },
+      { name: "   ", phone: "" },
+    ]) {
+      const response = await POST(
+        rawPostRequest({
+          customer,
+          lines: [{ productId, quantity: "1" }],
+          paymentMethod: "CREDIT",
+        })
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: "Credit sales require a customer with a name and mobile number",
+        code: "CREDIT_REQUIRES_CUSTOMER",
+      });
     }
   });
 
@@ -834,6 +860,7 @@ describe("/api/receipts", () => {
         expect(body.total).toBe(15);
         expect(body.page).toBe(1);
         expect(body.pageSize).toBe(10);
+        expect(body.receipts.every((r: { paymentMethod: string | null }) => r.paymentMethod === "CASH")).toBe(true);
         // newest-first: the last-created receipt (index 14, most recently backdated) leads
         expect(body.receipts[0].id).toBe(createdReceiptIds[14]);
         expect(body.receipts[9].id).toBe(createdReceiptIds[5]);
