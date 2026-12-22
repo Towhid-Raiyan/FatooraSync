@@ -15,6 +15,9 @@ const TENANT_SCOPED_MODELS = new Set([
   "CreditPayment",
   "CreditPaymentAllocation",
   "CreditPaymentReceipt",
+  "SupplierCreditPayment",
+  "SupplierCreditPaymentAllocation",
+  "SupplierCreditPaymentReceipt",
 ]);
 
 /**

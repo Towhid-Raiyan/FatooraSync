@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale } from "@/lib/i18n/language-provider";
-import { NAV_ITEMS } from "./nav-items";
+import { NAV_ITEMS, isNavItemActive } from "./nav-items";
 
 // Shared between the desktop fixed sidebar and the mobile/tablet drawer so
 // the two never drift out of sync -- same links, same active-state logic,
@@ -15,7 +15,7 @@ export function SidebarNav({ role, onNavigate }: { role: string; onNavigate?: ()
   return (
     <nav className="flex flex-col">
       {NAV_ITEMS.filter((item) => !item.ownerOnly || role === "OWNER").map((item) => {
-        const isActive = item.href !== null && pathname === item.href;
+        const isActive = isNavItemActive(item.href, pathname);
         const label = dict.nav[item.labelKey];
 
         if (item.href === null) {

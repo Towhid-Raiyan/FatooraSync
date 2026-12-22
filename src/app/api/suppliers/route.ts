@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth/config";
 import { withTenant } from "@/lib/db/tenant-context";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
 import { assertCanManageCatalog } from "@/lib/rbac/require-catalog-access";
+import { normalizeMobile } from "@/lib/suppliers/contact";
 
 export async function GET() {
   const session = await auth();
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
         name,
         vatId: body.vatId || null,
         crNumber: body.crNumber || null,
-        phone: body.phone || null,
+        phone: normalizeMobile(typeof body.phone === "string" ? body.phone : "") || null,
         address: body.address || null,
       } as Prisma.SupplierUncheckedCreateInput,
     })

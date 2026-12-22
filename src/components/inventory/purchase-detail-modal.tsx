@@ -5,13 +5,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { getUnitLabels } from "@/components/products/product-form-dialog";
 import { useLocale } from "@/lib/i18n/language-provider";
+import { formatRiyadhDateTime } from "@/lib/format-datetime";
 
 interface PurchaseDetail {
   id: string;
   number: number;
   supplierReceiptNumber: string | null;
   purchaseDate: string;
-  paymentMethod: "CASH" | "CREDIT";
+  createdAt?: string;
+  updatedAt?: string;
+  paymentMethod: "CASH" | "BANK" | "CREDIT";
   subtotal: string;
   vatTotal: string;
   grandTotal: string;
@@ -41,6 +44,12 @@ export function PurchaseDetailModal({
   const [detail, setDetail] = useState<PurchaseDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const paymentLabel =
+    detail?.paymentMethod === "CASH"
+      ? dict.purchases.paymentCash
+      : detail?.paymentMethod === "BANK"
+        ? dict.purchases.paymentBank
+        : dict.purchases.paymentCredit;
 
   useEffect(() => {
     if (!purchaseReceiptId) {
@@ -122,10 +131,20 @@ export function PurchaseDetailModal({
               )}
               <div>
                 <span className="text-muted-fg">{dict.purchases.columnPayment}: </span>
-                <span className="text-body">
-                  {detail.paymentMethod === "CASH" ? dict.purchases.paymentCash : dict.purchases.paymentCredit}
-                </span>
+                <span className="text-body">{paymentLabel}</span>
               </div>
+              {detail.createdAt && (
+                <div>
+                  <span className="text-muted-fg">{dict.purchases.detailCreatedAt}: </span>
+                  <span className="text-body tabular-nums">{formatRiyadhDateTime(detail.createdAt)}</span>
+                </div>
+              )}
+              {detail.updatedAt && (
+                <div>
+                  <span className="text-muted-fg">{dict.purchases.detailUpdatedAt}: </span>
+                  <span className="text-body tabular-nums">{formatRiyadhDateTime(detail.updatedAt)}</span>
+                </div>
+              )}
             </div>
 
             <div className="hidden overflow-x-auto rounded-lg border border-border-subtle lg:block">

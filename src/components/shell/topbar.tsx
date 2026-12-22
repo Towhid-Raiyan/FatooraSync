@@ -5,12 +5,12 @@ import { signOut } from "next-auth/react";
 import { MenuIcon } from "lucide-react";
 import { useLocale } from "@/lib/i18n/language-provider";
 import { LanguageSwitcher } from "./language-switcher";
-import { NAV_ITEMS } from "./nav-items";
+import { findActiveNavItem } from "./nav-items";
 
 export function Topbar({ userEmail, onMenuClick }: { userEmail: string; onMenuClick: () => void }) {
   const pathname = usePathname();
   const { dict } = useLocale();
-  const activeItem = NAV_ITEMS.find((item) => item.href === pathname);
+  const activeItem = findActiveNavItem(pathname);
   const title = activeItem ? dict.nav[activeItem.labelKey] : "FatooraSync";
 
   return (

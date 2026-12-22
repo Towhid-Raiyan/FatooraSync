@@ -62,7 +62,7 @@ export function PurchaseReceiptModal({
   const [supplierId, setSupplierId] = useState("");
   const [supplierReceiptNumber, setSupplierReceiptNumber] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(todayIso());
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CREDIT">("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK" | "CREDIT">("CASH");
   const [lines, setLines] = useState<PurchaseLine[]>([]);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -281,6 +281,14 @@ export function PurchaseReceiptModal({
                         onClick={() => setPaymentMethod("CASH")}
                       >
                         {dict.purchases.paymentCash}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={paymentMethod === "BANK" ? "primary" : "outline"}
+                        className="flex-1"
+                        onClick={() => setPaymentMethod("BANK")}
+                      >
+                        {dict.purchases.paymentBank}
                       </Button>
                       <Button
                         type="button"

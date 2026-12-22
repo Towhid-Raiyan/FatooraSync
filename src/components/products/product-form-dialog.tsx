@@ -26,6 +26,9 @@ interface ProductFormDialogProps {
   product: SerializedProduct | null;
   onOpenChange: (open: boolean) => void;
   onSaved: (product: SerializedProduct) => void;
+  // Optional prefill for a brand-new product created inline from a purchase /
+  // supplier receipt search that didn't find an existing match.
+  initialName?: string;
   // When true, a genuine network failure while CREATING a new product (never
   // while editing an existing one -- that stays out of scope, see spec §2)
   // falls back to queuing it locally instead of just showing an error. Only
@@ -94,7 +97,14 @@ const EMPTY_FORM = {
 
 const LABEL_CLASS = "mb-1.5 block text-[10.5px] font-bold uppercase tracking-wider text-muted-fg";
 
-export function ProductFormDialog({ open, product, onOpenChange, onSaved, offlineCapable }: ProductFormDialogProps) {
+export function ProductFormDialog({
+  open,
+  product,
+  onOpenChange,
+  onSaved,
+  initialName,
+  offlineCapable,
+}: ProductFormDialogProps) {
   const { dict } = useLocale();
   const online = useOnlineStatus();
   const unitOptions = getUnitOptions(dict);
@@ -118,12 +128,12 @@ export function ProductFormDialog({ open, product, onOpenChange, onSaved, offlin
               quantity: product.quantity,
               lowStockThreshold: product.lowStockThreshold ?? "",
             }
-          : EMPTY_FORM
+          : { ...EMPTY_FORM, nameEn: initialName?.trim() ?? "" }
       );
       setError(null);
       setSaving(false);
     }
-  }, [open, product]);
+  }, [open, product, initialName]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

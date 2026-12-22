@@ -15,8 +15,16 @@ export interface PurchaseReceiptRow {
   supplierReceiptNumber: string | null;
   supplierName: string;
   purchaseDate: string;
-  paymentMethod: "CASH" | "CREDIT";
+  createdAt?: string;
+  updatedAt?: string;
+  paymentMethod: "CASH" | "BANK" | "CREDIT";
   grandTotal: string;
+}
+
+function paymentLabel(method: PurchaseReceiptRow["paymentMethod"], dict: ReturnType<typeof useLocale>["dict"]) {
+  if (method === "CASH") return dict.purchases.paymentCash;
+  if (method === "BANK") return dict.purchases.paymentBank;
+  return dict.purchases.paymentCredit;
 }
 
 export interface PurchaseReceiptsResponse {
@@ -161,9 +169,7 @@ export function PurchaseHistoryClient({
                         )}
                       </TableCell>
                       <TableCell>{r.purchaseDate.slice(0, 10)}</TableCell>
-                      <TableCell>
-                        {r.paymentMethod === "CASH" ? dict.purchases.paymentCash : dict.purchases.paymentCredit}
-                      </TableCell>
+                      <TableCell>{paymentLabel(r.paymentMethod, dict)}</TableCell>
                       <TableCell className="text-right font-semibold text-heading">
                         {Number(r.grandTotal).toFixed(2)} SAR
                       </TableCell>
@@ -187,7 +193,7 @@ export function PurchaseHistoryClient({
                     </div>
                     <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-fg">
                       <span>{r.purchaseDate.slice(0, 10)}</span>
-                      <span>{r.paymentMethod === "CASH" ? dict.purchases.paymentCash : dict.purchases.paymentCredit}</span>
+                      <span>{paymentLabel(r.paymentMethod, dict)}</span>
                       <span className="font-semibold text-heading">{Number(r.grandTotal).toFixed(2)} SAR</span>
                     </div>
                   </div>

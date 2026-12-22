@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth/config";
 import { withTenant } from "@/lib/db/tenant-context";
 import { assertTenantAccess } from "@/lib/billing/require-tenant-access";
 import { assertCanManageCatalog } from "@/lib/rbac/require-catalog-access";
+import { normalizeMobile } from "@/lib/suppliers/contact";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -32,7 +33,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
   if (body.vatId !== undefined) data.vatId = body.vatId || null;
   if (body.crNumber !== undefined) data.crNumber = body.crNumber || null;
-  if (body.phone !== undefined) data.phone = body.phone || null;
+  if (body.phone !== undefined) {
+    data.phone = normalizeMobile(typeof body.phone === "string" ? body.phone : "") || null;
+  }
   if (body.address !== undefined) data.address = body.address || null;
   if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
 
