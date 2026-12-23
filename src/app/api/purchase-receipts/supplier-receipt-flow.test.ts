@@ -51,6 +51,7 @@ function baseBody(overrides: Record<string, unknown> = {}) {
     supplierReceiptNumber: "SUP-1001",
     purchaseDate: "2026-06-01",
     paymentMethod: "BANK",
+    notes: "Delivered to the back door",
     lines: [
       { productId: productAId, unit: "PIECE", quantity: 2, unitPrice: 100, vatAmount: 30 },
     ],
@@ -130,6 +131,7 @@ describe("supplier receipt creation and editing flow", () => {
     expect(receipt.number).toBe(1);
     expect(receipt.supplierReceiptNumber).toBe("SUP-1001");
     expect(receipt.paymentMethod).toBe("BANK");
+    expect(receipt.notes).toBe("Delivered to the back door");
     expect(Number(receipt.subtotal)).toBe(200);
     expect(Number(receipt.vatTotal)).toBe(30);
     expect(Number(receipt.grandTotal)).toBe(230);
@@ -271,6 +273,7 @@ describe("supplier receipt creation and editing flow", () => {
       supplierMobile: "0505550001",
       supplierReceiptNumber: "SUP-1001-R2",
       paymentMethod: "CREDIT",
+      notes: "Edited note",
       lines: [
         { productId: productAId, unit: "PIECE", quantity: 5, unitPrice: 90, vatAmount: 67.5 },
         { productId: productBId, unit: "BOX", quantity: 1, unitPrice: 40, vatAmount: 6 },
@@ -285,6 +288,7 @@ describe("supplier receipt creation and editing flow", () => {
       supplierId: sharedSupplierId,
       supplierReceiptNumber: "SUP-1001-R2",
       paymentMethod: "CREDIT",
+      notes: "Edited note",
     });
     expect(Number(updated.subtotal)).toBe(490);
     expect(Number(updated.vatTotal)).toBe(73.5);
@@ -345,6 +349,7 @@ describe("supplier receipt creation and editing flow", () => {
       id: firstReceiptId,
       supplierId: sharedSupplierId,
       paymentMethod: "BANK",
+      notes: "Edited note",
       supplier: {
         id: sharedSupplierId,
         name: "Edited Vendor",

@@ -738,7 +738,10 @@ export interface Dictionary {
     paymentCash: string;
     paymentBank: string;
     paymentCredit: string;
-    addProductsTitle: string;
+    notesTitle: string;
+    totalsTitle: string;
+    currency: string;
+    itemsTitle: string;
     productSearchPlaceholder: string;
     searchButton: string;
     addProductButton: string;

@@ -333,6 +333,7 @@ model PurchaseReceipt {
   supplier              Supplier      @relation(fields: [supplierId], references: [id])
   purchaseDate          DateTime
   paymentMethod         PaymentMethod
+  notes                 String?
   subtotal              Decimal       @db.Decimal(12, 2)
   vatTotal              Decimal       @db.Decimal(12, 2)
   grandTotal            Decimal       @db.Decimal(12, 2)

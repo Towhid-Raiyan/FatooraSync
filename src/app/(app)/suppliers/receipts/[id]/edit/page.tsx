@@ -82,6 +82,7 @@ export default async function EditSupplierReceiptPage({
     createdAt: receipt.createdAt.toISOString(),
     updatedAt: receipt.updatedAt.toISOString(),
     paymentMethod: receipt.paymentMethod as PurchasePaymentMethodValue,
+    notes: receipt.notes,
     hasCreditPayments: receipt._count.supplierCreditPaymentAllocations > 0,
     lines: receipt.lines.map((line) => ({
       productId: line.productId,

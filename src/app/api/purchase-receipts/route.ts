@@ -13,6 +13,7 @@ import {
   parsePaymentMethod,
   parsePurchaseDate,
   parsePurchaseLines,
+  parsePurchaseNotes,
   parseSupplierReceiptNumber,
   readSupplierInput,
   resolvePurchaseLines,
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
     const paymentMethod = parsePaymentMethod(body.paymentMethod);
     const purchaseDate = parsePurchaseDate(body.purchaseDate);
     const supplierReceiptNumber = parseSupplierReceiptNumber(body.supplierReceiptNumber);
+    const notes = parsePurchaseNotes(body.notes);
     const parsedLines = parsePurchaseLines(body.lines);
 
     const result = await prisma.$transaction(
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
             supplierId: supplier.id,
             purchaseDate,
             paymentMethod,
+            notes,
             subtotal,
             vatTotal,
             grandTotal,

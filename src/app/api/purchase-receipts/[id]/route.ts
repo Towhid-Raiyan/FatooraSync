@@ -12,6 +12,7 @@ import {
   parsePaymentMethod,
   parsePurchaseDate,
   parsePurchaseLines,
+  parsePurchaseNotes,
   parseSupplierReceiptNumber,
   readSupplierInput,
   resolvePurchaseLines,
@@ -54,6 +55,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     createdAt: purchaseReceipt.createdAt.toISOString(),
     updatedAt: purchaseReceipt.updatedAt.toISOString(),
     paymentMethod: purchaseReceipt.paymentMethod,
+    notes: purchaseReceipt.notes,
     subtotal: purchaseReceipt.subtotal.toString(),
     vatTotal: purchaseReceipt.vatTotal.toString(),
     grandTotal: purchaseReceipt.grandTotal.toString(),
@@ -152,6 +154,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         const supplierReceiptNumber = Object.prototype.hasOwnProperty.call(body, "supplierReceiptNumber")
           ? parseSupplierReceiptNumber(body.supplierReceiptNumber)
           : existing.supplierReceiptNumber;
+        const notes = Object.prototype.hasOwnProperty.call(body, "notes")
+          ? parsePurchaseNotes(body.notes)
+          : existing.notes;
 
         const linesTouched = body.lines !== undefined;
         let resolvedLines: ResolvedPurchaseLine[];
@@ -188,6 +193,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             supplierReceiptNumber,
             purchaseDate,
             paymentMethod,
+            notes,
             subtotal: totals.subtotal,
             vatTotal: totals.vatTotal,
             grandTotal: totals.grandTotal,

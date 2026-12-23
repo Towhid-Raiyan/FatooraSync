@@ -32,6 +32,10 @@ export function parseSupplierReceiptNumber(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+export function parsePurchaseNotes(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 export interface ParsedPurchaseLine {
   productId: string;
   unit: Unit;
