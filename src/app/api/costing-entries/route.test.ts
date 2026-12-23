@@ -44,12 +44,13 @@ async function createEntryFor(targetTenantId: string, amount = "50.00") {
   return withTenant(targetTenantId, (tx) =>
     tx.costEntry.create({
       data: {
+        tenantId: targetTenantId,
         entryDate: new Date(`${todayKey}T00:00:00.000Z`),
         amount,
         category: "OTHER",
         note: "Test entry",
         paymentMethod: "CASH",
-      } as Prisma.CostEntryUncheckedCreateInput,
+      } satisfies Prisma.CostEntryUncheckedCreateInput,
     })
   );
 }

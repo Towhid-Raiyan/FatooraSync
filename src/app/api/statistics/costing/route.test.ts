@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { withTenant } from "@/lib/db/tenant-context";
 import { addDaysToDateKey, getRiyadhDateKey } from "@/lib/statistics/sales-period";
@@ -59,6 +58,7 @@ describe("/api/statistics/costing", () => {
       tx.costEntry.createMany({
         data: [
           {
+            tenantId,
             entryDate: utcDate(todayKey),
             amount: "120.50",
             category: "RENT",
@@ -66,6 +66,7 @@ describe("/api/statistics/costing", () => {
             paymentMethod: "CASH",
           },
           {
+            tenantId,
             entryDate: utcDate(monthOtherKey),
             amount: "80.00",
             category: "UTILITIES",
@@ -73,26 +74,28 @@ describe("/api/statistics/costing", () => {
             paymentMethod: "BANK",
           },
           {
+            tenantId,
             entryDate: utcDate(otherMonthKey),
             amount: "200.00",
             category: "SALARIES",
             note: "Staff salaries",
             paymentMethod: "BANK",
           },
-        ] as Prisma.CostEntryUncheckedCreateInput[],
+        ],
       })
     );
 
     await withTenant(otherTenantId, (tx) =>
       tx.costEntry.create({
         data: {
+          tenantId: otherTenantId,
           entryDate: utcDate(todayKey),
           amount: "999.99",
           category: "OTHER",
           note: "Other tenant cost",
           paymentMethod: "CASH",
         },
-      } as Prisma.CostEntryUncheckedCreateInput)
+      })
     );
   });
 
