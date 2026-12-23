@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SalesAnalyticsCard } from "@/components/statistics/sales-analytics-card";
 import { useLocale } from "@/lib/i18n/language-provider";
+import type { SalesReport } from "@/lib/statistics/sales-types";
 
 interface VatStats {
   year: number;
@@ -67,7 +69,13 @@ function VatDonut({ outgoing, incoming }: { outgoing: number; incoming: number }
   );
 }
 
-export function StatisticsClient({ initial }: { initial: VatStats }) {
+export function StatisticsClient({
+  initial,
+  initialSales,
+}: {
+  initial: VatStats;
+  initialSales: SalesReport;
+}) {
   const { dict } = useLocale();
   const [year, setYear] = useState(initial.year);
   const [quarter, setQuarter] = useState(initial.quarter);
@@ -120,15 +128,22 @@ export function StatisticsClient({ initial }: { initial: VatStats }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-heading">{dict.statistics.title}</h1>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+            {dict.statistics.ownerOnlyBadge}
+          </span>
+        </div>
+        <p className="max-w-xl text-sm text-muted-fg">{dict.statistics.subtitle}</p>
+      </div>
+
+      <SalesAnalyticsCard initial={initialSales} />
+
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-heading">{dict.statistics.title}</h1>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
-              {dict.statistics.ownerOnlyBadge}
-            </span>
-          </div>
-          <p className="max-w-xl text-sm text-muted-fg">{dict.statistics.subtitle}</p>
+          <h2 className="text-base font-bold text-heading">{dict.statistics.vat.title}</h2>
+          <p className="max-w-xl text-sm text-muted-fg">{dict.statistics.vat.subtitle}</p>
         </div>
         <div className="flex gap-2">
           <select

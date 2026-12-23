@@ -760,6 +760,42 @@ export interface Dictionary {
     subtitle: string;
     ownerOnlyBadge: string;
     quarterLabel: (quarter: number, year: number) => string;
+    vat: {
+      title: string;
+      subtitle: string;
+    };
+    sales: {
+      title: string;
+      subtitle: string;
+      live: string;
+      totalSales: string;
+      currency: string;
+      methods: {
+        cash: string;
+        bank: string;
+        credit: string;
+        unspecified: string;
+      };
+      modes: {
+        day: string;
+        week: string;
+        month: string;
+        quarter: string;
+        year: string;
+      };
+      periodTypeLabel: string;
+      previousPeriod: string;
+      nextPeriod: string;
+      pickDate: string;
+      today: string;
+      receiptsCount: (count: number) => string;
+      receiptsSoFar: (count: number) => string;
+      noReceipts: string;
+      emptyTitle: string;
+      emptyHint: string;
+      creditNote: string;
+      loadError: string;
+    };
     outgoingVat: string;
     outgoingVatCaption: string;
     incomingVat: string;
