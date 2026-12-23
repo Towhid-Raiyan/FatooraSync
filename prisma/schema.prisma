@@ -82,6 +82,16 @@ enum CreditPaymentMethod {
   BANK
 }
 
+enum CostCategory {
+  RENT
+  SALARIES
+  UTILITIES
+  TRANSPORT
+  SUPPLIES
+  MAINTENANCE
+  OTHER
+}
+
 model Tenant {
   id                        String        @id @default(uuid())
   legalName                 String
@@ -123,6 +133,7 @@ model Tenant {
   supplierCreditPayments           SupplierCreditPayment[]
   supplierCreditPaymentReceipts    SupplierCreditPaymentReceipt[]
   supplierCreditPaymentAllocations SupplierCreditPaymentAllocation[]
+  costEntries                      CostEntry[]
 }
 
 model Settings {
@@ -153,6 +164,7 @@ model User {
   refunds          Refund[]        @relation("RefundCreatedBy")
   creditPayments   CreditPayment[] @relation("CreditPaymentCreatedBy")
   supplierCreditPayments SupplierCreditPayment[] @relation("SupplierCreditPaymentCreatedBy")
+  costEntries      CostEntry[]     @relation("CostEntryCreatedBy")
 }
 
 // Reserved, not currently used: Task 4's auth is JWT-based (Auth.js rejects
@@ -576,4 +588,26 @@ model TenantArchive {
   archiveUrl             String
 
   @@index([vatNumber])
+}
+
+// Owner-only daily operating costs (rent, salaries, utilities, ...) recorded
+// from Statistics -> Costing. Kept separate from PurchaseReceipt (supplier
+// stock purchases / input VAT) so operating-cost reports never double-count
+// stock purchases. entryDate is a calendar date (Riyadh business day) with no
+// time component, which is why it is @db.Date rather than a timestamp.
+model CostEntry {
+  id              String        @id @default(uuid())
+  tenantId        String
+  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  entryDate       DateTime      @db.Date
+  amount          Decimal       @db.Decimal(12, 2)
+  category        CostCategory
+  note            String?
+  paymentMethod   PaymentMethod @default(CASH)
+  createdByUserId String?
+  createdByUser   User?         @relation("CostEntryCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([tenantId, entryDate])
 }

@@ -109,7 +109,15 @@ function formatPeriodHeading(
   return new Intl.DateTimeFormat(dateLocale, { year: "numeric", timeZone: "UTC" }).format(start);
 }
 
-export function SalesAnalyticsCard({ initial }: { initial: SalesReport }) {
+export function SalesAnalyticsCard({
+  initial,
+  active = true,
+}: {
+  initial: SalesReport;
+  // Pause the live refresh while the Sales tab is hidden; the component stays
+  // mounted so its selected period is remembered when switching back.
+  active?: boolean;
+}) {
   const { dict, locale } = useLocale();
   const dateLocale = locale === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB";
   const moneyFormat = new Intl.NumberFormat(dateLocale, {
@@ -180,7 +188,7 @@ export function SalesAnalyticsCard({ initial }: { initial: SalesReport }) {
   // Live "today" updates: refresh the selected period quietly while it includes
   // today and the tab is visible, plus immediately on focus/visibility return.
   useEffect(() => {
-    if (!periodIncludesToday) return;
+    if (!periodIncludesToday || !active) return;
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
       void loadSales(mode, anchor, { silent: true });
@@ -196,7 +204,7 @@ export function SalesAnalyticsCard({ initial }: { initial: SalesReport }) {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [mode, anchor, periodIncludesToday, loadSales]);
+  }, [mode, anchor, periodIncludesToday, active, loadSales]);
 
   const totals = report.totals;
   const totalAmount = Number(totals.total.amount) || 0;
